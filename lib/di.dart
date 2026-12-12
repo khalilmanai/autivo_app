@@ -6,12 +6,14 @@ import 'core/config/api_config.dart';
 import 'core/localization/locale_controller.dart';
 import 'core/localization/theme_controller.dart';
 import 'core/network/api_client.dart';
+import 'core/network/log_redactor.dart';
 import 'core/storage/prefs_service.dart';
 import 'core/storage/secure_storage_service.dart';
 import 'data/datasources/remote/auth_api.dart';
 import 'data/datasources/remote/car_api.dart';
 import 'data/datasources/remote/car_part_api.dart';
 import 'data/datasources/remote/catalog_api.dart';
+import 'data/datasources/remote/health_api.dart';
 import 'data/datasources/remote/maintenance_api.dart';
 import 'data/datasources/remote/user_api.dart';
 import 'data/repositories/repositories_impl.dart';
@@ -20,6 +22,7 @@ import 'domain/usecases/usecases.dart';
 import 'presentation/viewmodels/auth_viewmodel.dart';
 import 'presentation/viewmodels/car_part_viewmodel.dart';
 import 'presentation/viewmodels/catalog_viewmodel.dart';
+import 'presentation/viewmodels/diagnostics_viewmodel.dart';
 import 'presentation/viewmodels/garage_viewmodel.dart';
 import 'presentation/viewmodels/maintenance_viewmodel.dart';
 import 'presentation/viewmodels/user_viewmodel.dart';
@@ -58,13 +61,14 @@ Future<void> setupDependencies() async {
   getIt.registerLazySingleton<CarPartApi>(() => CarPartApi(dio));
   getIt.registerLazySingleton<MaintenanceApi>(() => MaintenanceApi(dio));
   getIt.registerLazySingleton<CatalogApi>(() => CatalogApi(dio));
+  getIt.registerLazySingleton<HealthApi>(() => HealthApi(dio));
 
   // Auth interceptor (uses AuthApi for refresh)
   final authInterceptor = AuthInterceptor(
     getIt<SecureStorageService>(),
     (refreshToken) async {
       final result = await authApi.refresh(refreshToken);
-      if (result.isFailure) throw Exception('Refresh failed');
+      if (result.isFailure) throw result.error!;
       final tokens = result.data!;
       await getIt<SecureStorageService>().saveTokens(
         accessToken: tokens.accessToken,
@@ -78,6 +82,9 @@ Future<void> setupDependencies() async {
   authInterceptor.setDio(dio);
   dio.interceptors.add(authInterceptor);
   if (kDebugMode) {
+    // Debug-only, and still redacted: `flutter run` output ends up in bug
+    // reports, CI logs and shared terminals, none of which should ever contain
+    // an Authorization header or a password.
     dio.interceptors.add(
       LogInterceptor(
         request: true,
@@ -86,6 +93,7 @@ Future<void> setupDependencies() async {
         responseHeader: true,
         responseBody: true,
         error: true,
+        logPrint: (object) => debugPrint(redactSensitive(object.toString())),
       ),
     );
   }
@@ -110,6 +118,9 @@ Future<void> setupDependencies() async {
   );
   getIt.registerLazySingleton<ICatalogRepository>(
     () => CatalogRepository(getIt<CatalogApi>()),
+  );
+  getIt.registerLazySingleton<IHealthRepository>(
+    () => HealthRepository(getIt<HealthApi>()),
   );
 
   // Use cases
@@ -153,6 +164,12 @@ Future<void> setupDependencies() async {
   getIt.registerLazySingleton<ChangePasswordUseCase>(
     () => ChangePasswordUseCase(getIt<IUserRepository>()),
   );
+  getIt.registerLazySingleton<UploadAvatarUseCase>(
+    () => UploadAvatarUseCase(getIt<IUserRepository>()),
+  );
+  getIt.registerLazySingleton<DeleteAvatarUseCase>(
+    () => DeleteAvatarUseCase(getIt<IUserRepository>()),
+  );
 
   getIt.registerLazySingleton<CreateCarUseCase>(
     () => CreateCarUseCase(getIt<ICarRepository>()),
@@ -171,6 +188,12 @@ Future<void> setupDependencies() async {
   );
   getIt.registerLazySingleton<DecodeVinUseCase>(
     () => DecodeVinUseCase(getIt<ICarRepository>()),
+  );
+  getIt.registerLazySingleton<UploadCarImageUseCase>(
+    () => UploadCarImageUseCase(getIt<ICarRepository>()),
+  );
+  getIt.registerLazySingleton<DeleteCarImageUseCase>(
+    () => DeleteCarImageUseCase(getIt<ICarRepository>()),
   );
 
   getIt.registerLazySingleton<ListCarPartsUseCase>(
@@ -224,6 +247,10 @@ Future<void> setupDependencies() async {
     () => GetYearsUseCase(getIt<ICatalogRepository>()),
   );
 
+  getIt.registerLazySingleton<CheckHealthUseCase>(
+    () => CheckHealthUseCase(getIt<IHealthRepository>()),
+  );
+
   // ViewModels
   getIt.registerLazySingleton<AuthViewModel>(
     () => AuthViewModel(
@@ -246,6 +273,8 @@ Future<void> setupDependencies() async {
       getIt<UpdatePreferencesUseCase>(),
       getIt<ChangeEmailUseCase>(),
       getIt<ChangePasswordUseCase>(),
+      getIt<UploadAvatarUseCase>(),
+      getIt<DeleteAvatarUseCase>(),
     ),
   );
 
@@ -257,6 +286,8 @@ Future<void> setupDependencies() async {
       getIt<UpdateCarUseCase>(),
       getIt<DeleteCarUseCase>(),
       getIt<DecodeVinUseCase>(),
+      getIt<UploadCarImageUseCase>(),
+      getIt<DeleteCarImageUseCase>(),
     ),
   );
 
@@ -289,5 +320,9 @@ Future<void> setupDependencies() async {
       getIt<GetSpecsUseCase>(),
       getIt<GetYearsUseCase>(),
     ),
+  );
+
+  getIt.registerLazySingleton<DiagnosticsViewModel>(
+    () => DiagnosticsViewModel(getIt<CheckHealthUseCase>()),
   );
 }

@@ -46,6 +46,7 @@ class TranslationsAr with BaseTranslations<AppLocale, Translations> implements T
 	@override late final _Translations$parts$ar parts = _Translations$parts$ar._(_root);
 	@override late final _Translations$profile$ar profile = _Translations$profile$ar._(_root);
 	@override late final _Translations$services$ar services = _Translations$services$ar._(_root);
+	@override late final _Translations$validation$ar validation = _Translations$validation$ar._(_root);
 }
 
 // Path: auth
@@ -150,6 +151,13 @@ class _Translations$common$ar implements Translations$common$en {
 	@override String get update => 'تحديث';
 	@override String get create => 'إنشاء';
 	@override String get status => 'الحالة';
+	@override String get health => 'الصحة';
+	@override String get specs => 'المواصفات';
+	@override String get dueSoon => 'قريب الاستحقاق';
+	@override String get uploadPhoto => 'رفع صورة';
+	@override String get removePhoto => 'إزالة الصورة';
+	@override String get connected => 'متصل';
+	@override String get offline => 'غير متصل';
 	@override String get active => 'نشط';
 	@override String get maintenance => 'صيانة مطلوبة';
 	@override String get inactive => 'غير نشط';
@@ -176,6 +184,17 @@ class _Translations$common$ar implements Translations$common$en {
 	@override String get invalidNumber => 'أدخل رقماً صحيحاً';
 	@override String get mustBePositive => 'يجب أن يكون أكبر من صفر';
 	@override String get updated => 'آخر تحديث';
+	@override String get basicInformation => 'المعلومات الأساسية';
+	@override String get technicalDetails => 'التفاصيل التقنية';
+	@override String get vinRegistration => 'رقم الشاصي والتسجيل';
+	@override String get systemMetadata => 'بيانات النظام';
+	@override String get method => 'الطريقة';
+	@override String get created => 'تاريخ الإنشاء';
+	@override String get lastUpdated => 'آخر تحديث';
+	@override String get colorCode => 'رمز اللون';
+	@override String get addVehiclePhoto => 'أضف صورة للمركبة';
+	@override String get deleteCarConfirm => 'هل تريد حذف {name}؟ لا يمكن التراجع عن هذا الإجراء.';
+	@override String get notAvailable => 'غير متوفر';
 }
 
 // Path: errors
@@ -243,6 +262,8 @@ class _Translations$garage$ar implements Translations$garage$en {
 	@override String get scanOrEnterVin => 'امسح أو أدخل رقم الشاصي';
 	@override String get vinDecodeSubtitle => 'أدخل رقم شاصي من 17 حرفاً لفك تشفير معلومات المركبة';
 	@override String get vinScanUnavailable => 'المسح بالكاميرا غير متاح بعد. أدخل رقم الشاصي يدوياً.';
+	@override String get vinHint => 'رقم شاصي من 17 حرفاً';
+	@override String get colorNameHint => 'أزرق ليلي';
 	@override String get decodedResult => 'نتيجة فك التشفير';
 	@override String get addToGarage => 'إضافة إلى المرآب';
 	@override String get trim => 'الفئة';
@@ -341,6 +362,12 @@ class _Translations$profile$ar implements Translations$profile$en {
 	@override String get appDescription => 'إدارة ذكية للمركبات وتتبع الصيانة';
 	@override String get welcome => 'مرحباً بكم في أوتوفو';
 	@override String get welcomeSubtitle => 'رفيقك الذكي للمركبات';
+	@override String get onboardingGarageTitle => 'سيارتك، كل شيء في مكان واحد';
+	@override String get onboardingGarageSubtitle => 'احتفظ بمعلومات مركبتك منظمة وسهلة الوصول.';
+	@override String get onboardingMaintenanceTitle => 'استبق مواعيد الصيانة';
+	@override String get onboardingMaintenanceSubtitle => 'تابع سجلات الصيانة واعرف ما يحتاج إلى اهتمامك.';
+	@override String get onboardingHealthTitle => 'رؤية أوضح لحالة سيارتك';
+	@override String get onboardingHealthSubtitle => 'تابع حالة مركبتك وانطلق في كل رحلة بثقة أكبر.';
 	@override String get getStarted => 'ابدأ الآن';
 }
 
@@ -367,6 +394,36 @@ class _Translations$services$ar implements Translations$services$en {
 	@override String get allCaughtUp => 'كل شيء على ما يرام!';
 	@override String get noUpcomingMaintenance => 'لا توجد صيانة قادمة مجدولة لهذه السيارة.';
 	@override String get kmLeft => 'كم متبقٍ';
+}
+
+// Path: validation
+class _Translations$validation$ar implements Translations$validation$en {
+	_Translations$validation$ar._(this._root);
+
+	final TranslationsAr _root; // ignore: unused_field
+
+	// Translations
+	@override String get emailRequired => 'البريد الإلكتروني مطلوب';
+	@override String get emailInvalid => 'يرجى إدخال بريد إلكتروني صالح';
+	@override String get passwordRequired => 'كلمة المرور مطلوبة';
+	@override String get passwordMinLength => 'يجب أن تحتوي كلمة المرور على {min} أحرف على الأقل';
+	@override String get passwordMaxLength => 'يجب ألا تتجاوز كلمة المرور {max} حرفًا';
+	@override String get passwordLowercase => 'يجب أن تحتوي كلمة المرور على حرف صغير';
+	@override String get passwordUppercase => 'يجب أن تحتوي كلمة المرور على حرف كبير';
+	@override String get passwordDigit => 'يجب أن تحتوي كلمة المرور على رقم';
+	@override String get passwordSpecial => 'يجب أن تحتوي كلمة المرور على رمز خاص';
+	@override String get confirmPasswordRequired => 'يرجى تأكيد كلمة المرور';
+	@override String get passwordsMismatch => 'كلمتا المرور غير متطابقتين';
+	@override String get fieldRequired => '{field} مطلوب';
+	@override String get fieldMinLength => 'يجب أن يحتوي {field} على {min} أحرف على الأقل';
+	@override String get fieldMaxLength => 'يجب ألا يتجاوز {field} {max} حرفًا';
+	@override String get vinInvalid => 'يجب أن يتكون رقم VIN من 17 حرفًا (حروف وأرقام، بدون I وO وQ)';
+	@override String get mileageInvalid => 'يجب أن يكون عدد الكيلومترات رقمًا موجبًا أو صفرًا';
+	@override String get yearRequired => 'السنة مطلوبة';
+	@override String get yearRange => 'يجب أن تكون السنة بين {min} و{max}';
+	@override String get nonNegative => 'يجب أن يكون {field} رقمًا موجبًا أو صفرًا';
+	@override String get thisField => 'هذا الحقل';
+	@override String get value => 'القيمة';
 }
 
 /// The flat map containing all translations for locale <ar>.
@@ -454,6 +511,13 @@ extension on TranslationsAr {
 			'common.update' => 'تحديث',
 			'common.create' => 'إنشاء',
 			'common.status' => 'الحالة',
+			'common.health' => 'الصحة',
+			'common.specs' => 'المواصفات',
+			'common.dueSoon' => 'قريب الاستحقاق',
+			'common.uploadPhoto' => 'رفع صورة',
+			'common.removePhoto' => 'إزالة الصورة',
+			'common.connected' => 'متصل',
+			'common.offline' => 'غير متصل',
 			'common.active' => 'نشط',
 			'common.maintenance' => 'صيانة مطلوبة',
 			'common.inactive' => 'غير نشط',
@@ -480,6 +544,17 @@ extension on TranslationsAr {
 			'common.invalidNumber' => 'أدخل رقماً صحيحاً',
 			'common.mustBePositive' => 'يجب أن يكون أكبر من صفر',
 			'common.updated' => 'آخر تحديث',
+			'common.basicInformation' => 'المعلومات الأساسية',
+			'common.technicalDetails' => 'التفاصيل التقنية',
+			'common.vinRegistration' => 'رقم الشاصي والتسجيل',
+			'common.systemMetadata' => 'بيانات النظام',
+			'common.method' => 'الطريقة',
+			'common.created' => 'تاريخ الإنشاء',
+			'common.lastUpdated' => 'آخر تحديث',
+			'common.colorCode' => 'رمز اللون',
+			'common.addVehiclePhoto' => 'أضف صورة للمركبة',
+			'common.deleteCarConfirm' => 'هل تريد حذف {name}؟ لا يمكن التراجع عن هذا الإجراء.',
+			'common.notAvailable' => 'غير متوفر',
 			'errors.invalidCredentials' => 'بيانات اعتماد غير صالحة',
 			'errors.emailAlreadyExists' => 'يوجد حساب بهذا البريد الإلكتروني بالفعل',
 			'errors.userNotFound' => 'المستخدم غير موجود',
@@ -529,6 +604,8 @@ extension on TranslationsAr {
 			'garage.scanOrEnterVin' => 'امسح أو أدخل رقم الشاصي',
 			'garage.vinDecodeSubtitle' => 'أدخل رقم شاصي من 17 حرفاً لفك تشفير معلومات المركبة',
 			'garage.vinScanUnavailable' => 'المسح بالكاميرا غير متاح بعد. أدخل رقم الشاصي يدوياً.',
+			'garage.vinHint' => 'رقم شاصي من 17 حرفاً',
+			'garage.colorNameHint' => 'أزرق ليلي',
 			'garage.decodedResult' => 'نتيجة فك التشفير',
 			'garage.addToGarage' => 'إضافة إلى المرآب',
 			'garage.trim' => 'الفئة',
@@ -609,6 +686,12 @@ extension on TranslationsAr {
 			'profile.appDescription' => 'إدارة ذكية للمركبات وتتبع الصيانة',
 			'profile.welcome' => 'مرحباً بكم في أوتوفو',
 			'profile.welcomeSubtitle' => 'رفيقك الذكي للمركبات',
+			'profile.onboardingGarageTitle' => 'سيارتك، كل شيء في مكان واحد',
+			'profile.onboardingGarageSubtitle' => 'احتفظ بمعلومات مركبتك منظمة وسهلة الوصول.',
+			'profile.onboardingMaintenanceTitle' => 'استبق مواعيد الصيانة',
+			'profile.onboardingMaintenanceSubtitle' => 'تابع سجلات الصيانة واعرف ما يحتاج إلى اهتمامك.',
+			'profile.onboardingHealthTitle' => 'رؤية أوضح لحالة سيارتك',
+			'profile.onboardingHealthSubtitle' => 'تابع حالة مركبتك وانطلق في كل رحلة بثقة أكبر.',
 			'profile.getStarted' => 'ابدأ الآن',
 			'services.services' => 'الخدمات',
 			'services.maintenanceRecords' => 'سجلات الصيانة',
@@ -626,6 +709,27 @@ extension on TranslationsAr {
 			'services.allCaughtUp' => 'كل شيء على ما يرام!',
 			'services.noUpcomingMaintenance' => 'لا توجد صيانة قادمة مجدولة لهذه السيارة.',
 			'services.kmLeft' => 'كم متبقٍ',
+			'validation.emailRequired' => 'البريد الإلكتروني مطلوب',
+			'validation.emailInvalid' => 'يرجى إدخال بريد إلكتروني صالح',
+			'validation.passwordRequired' => 'كلمة المرور مطلوبة',
+			'validation.passwordMinLength' => 'يجب أن تحتوي كلمة المرور على {min} أحرف على الأقل',
+			'validation.passwordMaxLength' => 'يجب ألا تتجاوز كلمة المرور {max} حرفًا',
+			'validation.passwordLowercase' => 'يجب أن تحتوي كلمة المرور على حرف صغير',
+			'validation.passwordUppercase' => 'يجب أن تحتوي كلمة المرور على حرف كبير',
+			'validation.passwordDigit' => 'يجب أن تحتوي كلمة المرور على رقم',
+			'validation.passwordSpecial' => 'يجب أن تحتوي كلمة المرور على رمز خاص',
+			'validation.confirmPasswordRequired' => 'يرجى تأكيد كلمة المرور',
+			'validation.passwordsMismatch' => 'كلمتا المرور غير متطابقتين',
+			'validation.fieldRequired' => '{field} مطلوب',
+			'validation.fieldMinLength' => 'يجب أن يحتوي {field} على {min} أحرف على الأقل',
+			'validation.fieldMaxLength' => 'يجب ألا يتجاوز {field} {max} حرفًا',
+			'validation.vinInvalid' => 'يجب أن يتكون رقم VIN من 17 حرفًا (حروف وأرقام، بدون I وO وQ)',
+			'validation.mileageInvalid' => 'يجب أن يكون عدد الكيلومترات رقمًا موجبًا أو صفرًا',
+			'validation.yearRequired' => 'السنة مطلوبة',
+			'validation.yearRange' => 'يجب أن تكون السنة بين {min} و{max}',
+			'validation.nonNegative' => 'يجب أن يكون {field} رقمًا موجبًا أو صفرًا',
+			'validation.thisField' => 'هذا الحقل',
+			'validation.value' => 'القيمة',
 			_ => null,
 		};
 	}

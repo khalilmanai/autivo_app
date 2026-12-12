@@ -28,6 +28,8 @@
   "scanOrEnterVin": "Scanner ou saisir le VIN",
   "vinDecodeSubtitle": "Saisissez un VIN de 17 caractères pour décoder les informations du véhicule",
   "vinScanUnavailable": "Le scan par caméra n'est pas encore disponible. Saisissez le VIN manuellement.",
+  "vinHint": "VIN à 17 caractères",
+  "colorNameHint": "Bleu nuit",
   "decodedResult": "Résultat du décodage",
   "addToGarage": "Ajouter au garage",
   "trim": "Finition",

@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../core/localization/locale_controller.dart';
 import '../core/localization/theme_controller.dart';
@@ -12,6 +13,8 @@ import '../presentation/viewmodels/car_part_viewmodel.dart'
     show CarPartViewModel;
 import '../presentation/viewmodels/catalog_viewmodel.dart'
     show CatalogViewModel;
+import '../presentation/viewmodels/diagnostics_viewmodel.dart'
+    show DiagnosticsViewModel;
 import '../presentation/viewmodels/garage_viewmodel.dart' show GarageViewModel;
 import '../presentation/viewmodels/maintenance_viewmodel.dart'
     show MaintenanceViewModel;
@@ -57,26 +60,44 @@ class _AutivoAppState extends State<AutivoApp> {
         ChangeNotifierProvider(create: (_) => getIt<CarPartViewModel>()),
         ChangeNotifierProvider(create: (_) => getIt<MaintenanceViewModel>()),
         ChangeNotifierProvider(create: (_) => getIt<CatalogViewModel>()),
+        ChangeNotifierProvider(create: (_) => getIt<DiagnosticsViewModel>()),
         ChangeNotifierProvider(create: (_) => getIt<LocaleController>()),
         ChangeNotifierProvider(create: (_) => getIt<ThemeController>()),
       ],
       child: Consumer3<LocaleController, ThemeController, AuthViewModel>(
         builder: (context, localeCtrl, themeCtrl, authVM, _) {
           return TranslationProvider(
-            child: MaterialApp.router(
-              title: 'Autivo',
-              debugShowCheckedModeBanner: false,
+            child: ShadApp.custom(
               theme: themeCtrl.themeData,
-              locale: localeCtrl.locale,
-              routerConfig: _router,
-              localizationsDelegates: [
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
-              supportedLocales: AppLocale.values
-                  .map((e) => e.flutterLocale)
-                  .toList(),
+              appBuilder: (context) {
+                return WidgetsApp.router(
+                  title: 'Autivo',
+                  debugShowCheckedModeBanner: false,
+                  color: themeCtrl.themeData.colorScheme.primary,
+                  locale: localeCtrl.locale,
+                  routerConfig: _router,
+                  localizationsDelegates: const [
+                    GlobalShadLocalizations.delegate,
+                    GlobalMaterialLocalizations.delegate,
+                    GlobalWidgetsLocalizations.delegate,
+                    GlobalCupertinoLocalizations.delegate,
+                  ],
+                  supportedLocales: AppLocale.values
+                      .map((e) => e.flutterLocale)
+                      .toList(),
+                  builder: (context, child) => CupertinoTheme(
+                    data: CupertinoThemeData(
+                      brightness: themeCtrl.themeData.brightness,
+                      primaryColor: themeCtrl.themeData.colorScheme.primary,
+                      scaffoldBackgroundColor:
+                          themeCtrl.themeData.colorScheme.background,
+                      barBackgroundColor:
+                          themeCtrl.themeData.colorScheme.background,
+                    ),
+                    child: ShadAppBuilder(child: child!),
+                  ),
+                );
+              },
             ),
           );
         },

@@ -1,7 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
-/// Standard bottom-sheet entry point: rounded top corners, drag handle,
-/// safe-area and keyboard insets, optional title with close button.
+import '../../app/theme/index.dart';
+import '../../l10n/translations/strings.g.dart';
+import 'app_spacing.dart';
+
 class AppBottomSheet {
   static Future<T?> show<T>({
     required BuildContext context,
@@ -11,45 +14,89 @@ class AppBottomSheet {
     bool isScrollControlled = true,
     bool isDismissible = true,
   }) {
-    final maxHeight = MediaQuery.of(context).size.height * maxHeightFraction;
-    return showModalBottomSheet<T>(
+    return showCupertinoModalPopup<T>(
       context: context,
-      isScrollControlled: isScrollControlled,
-      isDismissible: isDismissible,
-      enableDrag: true,
-      constraints: BoxConstraints(maxHeight: maxHeight),
+      barrierColor: const Color(0x88000000),
+      barrierDismissible: isDismissible,
       builder: (context) {
-        final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+        final size = MediaQuery.sizeOf(context);
+        final scheme = ShadTheme.of(context).colorScheme;
         return SafeArea(
           top: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + bottomInset),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 6),
-                if (title != null) ...[
-                  Row(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: size.height * maxHeightFraction,
+                maxWidth: AppBreakpoint.formMaxWidth,
+              ),
+              child: Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: scheme.card,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(AppRadius.lg),
+                  ),
+                  border: Border(
+                    top: BorderSide(color: scheme.border),
+                    left: BorderSide(color: scheme.border),
+                    right: BorderSide(color: scheme.border),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.xs,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: DefaultTextStyle.merge(
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                          child: title,
+                      Center(
+                        child: Container(
+                          width: AppSpacing.giant - AppSpacing.xs,
+                          height: AppSpacing.xxs,
+                          margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                          decoration: BoxDecoration(
+                            color: scheme.border,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        tooltip: 'Close',
-                        onPressed: () => Navigator.pop(context),
-                      ),
+                      if (title != null) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: DefaultTextStyle(
+                                style: ShadTheme.of(context).textTheme.large
+                                    .copyWith(fontWeight: FontWeight.w600),
+                                child: title,
+                              ),
+                            ),
+                            CupertinoButton(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size.square(AppSpacing.huge),
+                              onPressed: () => Navigator.of(context).pop(),
+                              child: Icon(
+                                CupertinoIcons.xmark_circle_fill,
+                                size: AppIconSize.lg,
+                                color: scheme.mutedForeground,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const VGap(AppSpacing.xs),
+                      ],
+                      if (isScrollControlled)
+                        Flexible(child: SingleChildScrollView(child: child))
+                      else
+                        ?child,
                     ],
                   ),
-                  const SizedBox(height: 8),
-                ],
-                Flexible(child: child ?? const SizedBox.shrink()),
-              ],
+                ),
+              ),
             ),
           ),
         );
@@ -58,123 +105,116 @@ class AppBottomSheet {
   }
 }
 
-/// Bottom-sheet confirmation/action sheet (destructive or primary).
-class AppActionSheet extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String? message;
-  final String confirmLabel;
-  final String? cancelLabel;
-  final bool destructive;
-  final VoidCallback onConfirm;
-
-  const AppActionSheet({
+class BottomSheetItem extends StatelessWidget {
+  const BottomSheetItem({
     required this.icon,
-    required this.title,
-    required this.confirmLabel,
-    required this.onConfirm,
+    required this.label,
+    required this.onTap,
+    this.isDestructive = false,
+    this.isSelected = false,
     super.key,
-    this.message,
-    this.cancelLabel,
-    this.destructive = false,
   });
 
-  static Future<void> show({
-    required BuildContext context,
-    required IconData icon,
-    required String title,
-    required String confirmLabel,
-    required VoidCallback onConfirm,
-    String? message,
-    String cancelLabel = 'Cancel',
-    bool destructive = false,
-  }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      enableDrag: true,
-      showDragHandle: true,
-      builder: (context) => AppActionSheet(
-        icon: icon,
-        title: title,
-        message: message,
-        confirmLabel: confirmLabel,
-        cancelLabel: cancelLabel,
-        destructive: destructive,
-        onConfirm: onConfirm,
-      ),
-    );
-  }
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool isDestructive;
+  final bool isSelected;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final accent = destructive ? scheme.error : scheme.primary;
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    final scheme = ShadTheme.of(context).colorScheme;
+    final color = isDestructive ? scheme.destructive : scheme.foreground;
+    return SizedBox(
+      width: double.infinity,
+      child: CupertinoButton(
+        onPressed: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        minimumSize: const Size(0, AppSpacing.buttonHeight),
+        alignment: Alignment.centerLeft,
+        child: Row(
           children: [
-            Align(
-              child: Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: accent.withValues(alpha: 0.14),
-                ),
-                child: Icon(icon, size: 30, color: accent),
+            Icon(icon, size: AppIconSize.md, color: color),
+            const HGap(AppSpacing.sm),
+            Expanded(
+              child: Text(
+                label,
+                style: ShadTheme.of(context).textTheme.p.copyWith(color: color),
               ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
+            if (isSelected)
+              Icon(
+                CupertinoIcons.check_mark,
+                size: AppIconSize.sm,
+                color: scheme.primary,
               ),
-            ),
-            if (message != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                message!,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(context);
-                onConfirm();
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: destructive ? scheme.error : null,
-                foregroundColor: destructive ? scheme.onError : null,
-                minimumSize: const Size.fromHeight(52),
-              ),
-              child: Text(confirmLabel),
-            ),
-            if (cancelLabel != null) ...[
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 48,
-                child: TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(cancelLabel!),
-                ),
-              ),
-            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+class AppConfirmSheet extends StatelessWidget {
+  const AppConfirmSheet({
+    required this.title,
+    required this.message,
+    required this.confirmLabel,
+    this.cancelLabel,
+    this.isDestructive = false,
+    super.key,
+  });
+
+  final String title;
+  final String message;
+  final String confirmLabel;
+  final String? cancelLabel;
+  final bool isDestructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(title, style: theme.textTheme.large, textAlign: TextAlign.center),
+        const VGap(AppSpacing.xs),
+        Text(
+          message,
+          style: theme.textTheme.muted,
+          textAlign: TextAlign.center,
+        ),
+        const VGap(AppSpacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: CupertinoButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                minimumSize: const Size(0, AppSpacing.buttonHeight),
+                child: Text(
+                  cancelLabel ?? Translations.of(context).common.cancel,
+                ),
+              ),
+            ),
+            const HGap(AppSpacing.sm),
+            Expanded(
+              child: CupertinoButton(
+                color: isDestructive
+                    ? theme.colorScheme.destructive
+                    : theme.colorScheme.primary,
+                onPressed: () => Navigator.of(context).pop(true),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                minimumSize: const Size(0, AppSpacing.buttonHeight),
+                child: Text(
+                  confirmLabel,
+                  style: TextStyle(color: theme.colorScheme.primaryForeground),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

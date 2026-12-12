@@ -1,15 +1,22 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show TextInputAction;
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../../../app/theme/index.dart';
+import '../../../core/utils/validators.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_scaffold.dart';
+import '../../../core/widgets/app_spacing.dart';
+import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/error_feedback.dart';
 import '../../../data/models/vin_decode.dart' show VinDecodeResult;
+import '../../../l10n/translations/strings.g.dart';
 import '../../viewmodels/garage_viewmodel.dart' show GarageViewModel;
-import '../common_view.dart';
 
-/// Decodes a 17-character VIN and hands the result back to the caller.
-///
-/// Pops with the decoded VIN (a `String`) when the user confirms, so
-/// `AddCarScreen` can prefill the field.
 class VinDecodeScreen extends StatefulWidget {
   const VinDecodeScreen({super.key});
 
@@ -24,8 +31,6 @@ class _VinDecodeScreenState extends State<VinDecodeScreen> {
   @override
   void initState() {
     super.initState();
-    // The ViewModel outlives this screen, so a previous decode would still be
-    // showing when the user comes back.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<GarageViewModel>().clearVinResult();
@@ -40,96 +45,74 @@ class _VinDecodeScreenState extends State<VinDecodeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = context.t;
+    final t = Translations.of(context);
     final vm = context.watch<GarageViewModel>();
     final result = vm.vinDecodeResult;
+    final tt = ShadTheme.of(context).textTheme;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(t.garage.vinDecode),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () => context.pop(),
+    return AppScaffold(
+      title: t.garage.vinDecode,
+      leading: AppButton(
+        isText: true,
+        width: AppIconSize.hero,
+        height: AppIconSize.hero,
+        onPressed: () => context.pop(),
+        child: const HugeIcon(
+          icon: HugeIcons.strokeRoundedArrowLeft01,
+          size: AppIconSize.md,
         ),
       ),
-
-      // Scrollable: the decoded result card is tall and previously overflowed
-      // the viewport on small screens.
       body: SafeArea(
+        top: false,
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.gutter),
           children: [
-            EntranceFadeSlide(
+            Text(
+              t.garage.scanOrEnterVin,
+              style: tt.h3.copyWith(fontWeight: FontWeight.w800),
+            ).animate().fadeIn(duration: 220.ms).slideY(begin: .04, end: 0),
+            const VGap(AppSpacing.xs),
+            Text(t.garage.vinDecodeSubtitle, style: tt.muted),
+            const VGap(AppSpacing.xl),
+            Form(
+              key: _formKey,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    t.garage.scanOrEnterVin,
-                    style: theme.textTheme.headlineSmall,
+                  AppTextField(
+                    controller: _vinController,
+                    label: t.garage.vin,
+                    hint: '1HGCM82633A123456',
+                    textInputAction: TextInputAction.done,
+                    validator: Validators.vin,
+                    onFieldSubmitted: (_) => _decode(),
+                    suffixIcon: AppButton(
+                      isText: true,
+                      width: 36,
+                      height: 36,
+                      onPressed: _scanVin,
+                      child: const HugeIcon(
+                        icon: HugeIcons.strokeRoundedQrCode,
+                        size: AppIconSize.sm,
+                      ),
+                    ),
                   ),
-                  const VGap(AppSpacing.xs),
-                  Text(
-                    t.garage.vinDecodeSubtitle,
-                    style: theme.textTheme.bodyMedium,
+                  const VGap(AppSpacing.md),
+                  AppPrimaryButton(
+                    label: t.garage.decode,
+                    onPressed: vm.isLoading ? null : _decode,
+                    isLoading: vm.isLoading,
                   ),
+                  ErrorFeedback(error: vm.error),
                 ],
               ),
-            ),
-            const VGap(AppSpacing.xl),
-
-            EntranceFadeSlide(
-              index: 1,
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppTextField(
-                      controller: _vinController,
-                      label: t.garage.vin,
-                      hint: '1HGCM82633A123456',
-                      textInputAction: TextInputAction.done,
-                      validator: Validators.vin,
-                      onSubmitted: (_) => _decode(),
-                      // Normalised live so the field always matches what will
-                      // be sent to the API.
-                      onFieldSubmitted: (_) {},
-                      suffixIcon: IconButton(
-                        icon: const Icon(Icons.qr_code_scanner_rounded),
-                        tooltip: t.garage.scanVin,
-                        onPressed: _scanVin,
-                      ),
-                    ),
-                    const VGap(AppSpacing.md),
-                    AppButton(
-                      width: double.infinity,
-                      onPressed: vm.isLoading ? null : _decode,
-                      isLoading: vm.isLoading,
-                      gradient: AppGradients.primary,
-                      child: Text(
-                        t.garage.decode,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    ErrorFeedback(error: vm.error),
-                  ],
-                ),
-              ),
-            ),
-
+            ).animate().fadeIn(delay: 60.ms, duration: 240.ms),
             if (result != null) ...[
               const VGap(AppSpacing.xl),
-              EntranceFadeSlide(
-                index: 2,
-                child: _VinResultCard(
-                  result: result,
-                  onUse: () => context.pop(result.vin),
-                ),
-              ),
+              _VinResultCard(
+                result: result,
+                onUse: () => context.pop<VinDecodeResult>(result),
+              ).animate().fadeIn(duration: 260.ms).slideY(begin: .05, end: 0),
             ],
           ],
         ),
@@ -139,36 +122,31 @@ class _VinDecodeScreenState extends State<VinDecodeScreen> {
 
   Future<void> _decode() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-
     final vm = context.read<GarageViewModel>();
     if (vm.isLoading) return;
-
     await vm.decodeVin(_vinController.text.trim().toUpperCase());
   }
 
   Future<void> _scanVin() async {
-    // Requires a camera / gallery permission flow that is not implemented yet;
-    // surfaced as an explicit hint rather than a silent no-op.
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(context.t.garage.vinScanUnavailable)),
-      );
+    ShadToaster.of(context).show(
+      ShadToast(
+        description: Text(Translations.of(context).garage.vinScanUnavailable),
+      ),
+    );
   }
 }
 
 class _VinResultCard extends StatelessWidget {
   const _VinResultCard({required this.result, required this.onUse});
-
   final VinDecodeResult result;
   final VoidCallback onUse;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = context.t;
-
+    final t = Translations.of(context);
+    final tt = ShadTheme.of(context).textTheme;
+    final scheme = ShadTheme.of(context).colorScheme;
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
@@ -177,116 +155,106 @@ class _VinResultCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(AppSpacing.xs),
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppRadius.badge),
+                  color: scheme.primary.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
-                child: Icon(
-                  Icons.check_circle_rounded,
-                  size: 18,
-                  color: theme.colorScheme.primary,
+                child: Center(
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedTick02,
+                    size: AppIconSize.sm,
+                    color: scheme.primary,
+                  ),
                 ),
               ),
               const HGap(AppSpacing.sm),
               Expanded(
                 child: Text(
                   t.garage.decodedResult,
-                  style: theme.textTheme.titleMedium,
+                  style: tt.large.copyWith(fontWeight: FontWeight.w800),
                 ),
+              ),
+              AppBadge(
+                label: result.confidence.isNotEmpty
+                    ? result.confidence
+                    : t.common.success,
               ),
             ],
           ),
           const VGap(AppSpacing.md),
-          const Divider(),
-          const VGap(AppSpacing.sm),
-
-          _VinRow(label: t.garage.vin, value: result.vin),
-          _VinRow(
-            label: t.garage.make,
-            value: '${result.make} ${result.model}',
+          const ShadSeparator.horizontal(),
+          _row(context, t.garage.vin, result.vin),
+          _row(context, t.garage.make, '${result.make} ${result.model}'.trim()),
+          _row(context, t.common.year, '${result.year}'),
+          _row(
+            context,
+            t.catalog.fuel,
+            result.fuelLabel.isNotEmpty ? result.fuelLabel : result.fuelType,
           ),
-          _VinRow(label: t.common.year, value: '${result.year}'),
-          _VinRow(
-            label: t.catalog.fuel,
-            value: result.fuelLabel.isNotEmpty
-                ? result.fuelLabel
-                : result.fuelType,
-          ),
-          _VinRow(label: t.catalog.transmissions, value: result.transmission),
-          _VinRow(label: t.catalog.bodyClass, value: result.bodyClass),
-          _VinRow(
-            label: t.catalog.engine,
-            value: [
+          _row(context, t.catalog.transmissions, result.transmission),
+          _row(context, t.catalog.bodyClass, result.bodyClass),
+          _row(
+            context,
+            t.catalog.engine,
+            [
               result.engineCylinders,
               result.engineHP,
             ].where((s) => s.isNotEmpty).join(' • '),
           ),
-          _VinRow(label: t.catalog.drivetrain, value: result.drivetrain),
-          _VinRow(label: t.garage.trim, value: result.trim),
-          _VinRow(label: t.garage.source, value: result.source),
-          _VinRow(label: t.garage.confidence, value: result.confidence),
-
+          _row(context, t.catalog.drivetrain, result.drivetrain),
+          _row(context, t.garage.trim, result.trim),
+          _row(context, t.garage.source, result.source),
           if (result.missingFields.isNotEmpty) ...[
             const VGap(AppSpacing.sm),
             Container(
               padding: const EdgeInsets.all(AppSpacing.sm),
               decoration: BoxDecoration(
-                color: theme.colorScheme.tertiary.withValues(alpha: 0.10),
+                color: StatusColors.maintenance.withValues(alpha: .12),
                 borderRadius: BorderRadius.circular(AppRadius.badge),
+                border: Border.all(
+                  color: StatusColors.maintenance.withValues(alpha: .25),
+                ),
               ),
               child: Text(
-                // Interpolated so the label renders even if a translator drops
-                // the placeholder.
-                'Missing: ${result.missingFields.join(', ')}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurface,
+                t.garage.missingFields.replaceAll(
+                  '{fields}',
+                  result.missingFields.join(', '),
                 ),
+                style: tt.small,
               ),
             ),
           ],
-
           const VGap(AppSpacing.lg),
-          AppButton(
-            width: double.infinity,
-            onPressed: onUse,
-            child: Text(t.garage.addToGarage),
-          ),
+          AppPrimaryButton(label: t.garage.addToGarage, onPressed: onUse),
         ],
       ),
     );
   }
-}
 
-class _VinRow extends StatelessWidget {
-  const _VinRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
+  Widget _row(BuildContext context, String label, String value) {
     if (value.isEmpty) return const SizedBox.shrink();
-
+    final tt = ShadTheme.of(context).textTheme;
+    final scheme = ShadTheme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 116,
-            child: Text(label, style: theme.textTheme.bodySmall),
+          Expanded(
+            flex: 2,
+            child: Text(
+              label,
+              style: tt.small.copyWith(color: scheme.mutedForeground),
+            ),
           ),
           const HGap(AppSpacing.sm),
           Expanded(
+            flex: 3,
             child: Text(
               value,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurface,
-              ),
+              style: tt.small.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
         ],

@@ -46,5 +46,11 @@
   "appDescription": "Smart vehicle management and maintenance tracking",
   "welcome": "Welcome to Autivo",
   "welcomeSubtitle": "Your smart vehicle companion",
+  "onboardingGarageTitle": "Your car, all in one place",
+  "onboardingGarageSubtitle": "Keep your vehicle details organized and easy to find.",
+  "onboardingMaintenanceTitle": "Stay ahead of maintenance",
+  "onboardingMaintenanceSubtitle": "Track service records and know what needs attention next.",
+  "onboardingHealthTitle": "A clearer view of your car",
+  "onboardingHealthSubtitle": "See your vehicle's health and make every drive more confident.",
   "getStarted": "Get Started"
 }

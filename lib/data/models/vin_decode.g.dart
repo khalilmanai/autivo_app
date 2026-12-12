@@ -39,10 +39,6 @@ VinDecodeResult _$VinDecodeResultFromJson(Map<String, dynamic> json) =>
       plantState: json['plantState'] as String,
       manufacturer: json['manufacturer'] as String,
       vehicleType: json['vehicleType'] as String,
-      batteryKWh: json['batteryKWh'] as String?,
-      electrificationLevel: json['electrificationLevel'] as String?,
-      engineKw: json['engineKw'] as num? ?? 0,
-      displacementCc: json['displacementCc'] as num? ?? 0,
       missingFields: (json['missingFields'] as List<dynamic>)
           .map((e) => e as String)
           .toList(),
@@ -56,6 +52,10 @@ VinDecodeResult _$VinDecodeResultFromJson(Map<String, dynamic> json) =>
       ),
       source: json['source'] as String,
       confidence: json['confidence'] as String,
+      batteryKWh: json['batteryKWh'] as String?,
+      electrificationLevel: json['electrificationLevel'] as String?,
+      engineKw: json['engineKw'] as num? ?? 0,
+      displacementCc: json['displacementCc'] as num? ?? 0,
     );
 
 Map<String, dynamic> _$VinDecodeResultToJson(VinDecodeResult instance) =>

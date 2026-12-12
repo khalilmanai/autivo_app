@@ -1,7 +1,11 @@
+import 'package:dio/dio.dart';
+import 'package:image_picker/image_picker.dart';
+
 import '../../../core/constants/endpoints/car_endpoints.dart';
 import '../../../core/network/api_client.dart';
 import '../../models/car.dart';
 import '../../models/vin_decode.dart';
+import 'delete_with_data.dart';
 
 class CarApi extends BaseApi {
   CarApi(super.dio);
@@ -50,4 +54,26 @@ class CarApi extends BaseApi {
           return VinDecodeResult.fromJson(map);
         },
       );
+
+  Future<Result<Car>> uploadImage(String id, XFile file) async {
+    final formData = FormData.fromMap({
+      'image': MultipartFile.fromBytes(
+        await file.readAsBytes(),
+        filename: file.name,
+      ),
+    });
+    return apiPost<Car>(
+      CarEndpoints.image(id),
+      data: formData,
+      fromJson: (json) => Car.fromJson(json as Map<String, dynamic>),
+      dataKey: 'car',
+    );
+  }
+
+  Future<Result<Car>> deleteImage(String id) => apiDeleteWithData<Car>(
+    dio,
+    CarEndpoints.image(id),
+    fromJson: (json) => Car.fromJson(json as Map<String, dynamic>),
+    dataKey: 'car',
+  );
 }

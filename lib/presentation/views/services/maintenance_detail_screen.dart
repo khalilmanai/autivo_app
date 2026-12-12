@@ -1,27 +1,34 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../../../app/theme/index.dart';
+import '../../../core/utils/api_error_localizer.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/utils/validators.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_date_picker.dart';
+import '../../../core/widgets/app_scaffold.dart';
+import '../../../core/widgets/app_select.dart';
+import '../../../core/widgets/app_spacing.dart';
+import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/dashboard_widgets.dart';
+import '../../../core/widgets/loading_states.dart';
 import '../../../data/models/maintenance.dart'
     show Maintenance, UpdateMaintenanceRequest, maintenanceTypesValues;
+import '../../../l10n/translations/strings.g.dart';
 import '../../viewmodels/maintenance_viewmodel.dart';
-import '../common_view.dart';
 
-/// Read/edit view for a single maintenance record.
-///
-/// MVVM note: the screen is a thin view. It owns *only* form-local state
-/// (controllers, which field is being edited); every piece of record state and
-/// every mutation goes through [MaintenanceViewModel], which in turn talks to
-/// use cases. No repository or API type is touched here.
 class MaintenanceDetailScreen extends StatefulWidget {
   const MaintenanceDetailScreen({
     required this.maintenanceId,
     required this.carId,
     super.key,
   });
-
   final String maintenanceId;
   final String carId;
-
   @override
   State<MaintenanceDetailScreen> createState() =>
       _MaintenanceDetailScreenState();
@@ -41,7 +48,6 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
   final _categoryController = TextEditingController();
   final _notesController = TextEditingController();
   final _nextServiceController = TextEditingController();
-
   String _selectedType = 'maintenance';
   DateTime? _selectedDate;
   List<String> _selectedParts = [];
@@ -82,8 +88,6 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
   @override
   void initState() {
     super.initState();
-    // Scope the ViewModel to this car up-front: the save path relies on the
-    // ViewModel knowing which car owns the record.
     context.read<MaintenanceViewModel>().bindCar(widget.carId);
     _loadRecord();
   }
@@ -95,21 +99,17 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
         _loadFailed = false;
       });
     }
-
     final result = await context.read<MaintenanceViewModel>().getMaintenance(
       widget.carId,
       widget.maintenanceId,
     );
-
     if (!mounted) return;
-
     setState(() {
       _isLoading = false;
       if (result.isSuccess) {
         _record = result.data;
         _populateForm();
       } else {
-        // Previously the loader spun forever on a failed fetch.
         _loadFailed = true;
       }
     });
@@ -132,13 +132,17 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
 
   @override
   void dispose() {
-    _titleController.dispose();
-    _costController.dispose();
-    _mileageController.dispose();
-    _garageController.dispose();
-    _categoryController.dispose();
-    _notesController.dispose();
-    _nextServiceController.dispose();
+    for (final c in [
+      _titleController,
+      _costController,
+      _mileageController,
+      _garageController,
+      _categoryController,
+      _notesController,
+      _nextServiceController,
+    ]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -152,395 +156,373 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.t;
-
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: _close,
-          tooltip: _isEditing ? t.common.cancel : t.common.back,
+    final t = Translations.of(context);
+    return AppScaffold(
+      title: _isEditing ? t.common.edit : t.common.details,
+      leading: AppButton(
+        isText: true,
+        width: AppIconSize.hero,
+        height: AppIconSize.hero,
+        onPressed: _close,
+        child: const HugeIcon(
+          icon: HugeIcons.strokeRoundedArrowLeft01,
+          size: AppIconSize.md,
         ),
-        title: Text(_isEditing ? t.common.edit : t.services.maintenanceRecords),
-        actions: [
-          if (!_isEditing)
-            IconButton(
-              icon: const Icon(Icons.edit_rounded),
-              tooltip: t.common.edit,
-              onPressed: () => setState(() => _isEditing = true),
+      ),
+      actions: [
+        if (!_isEditing && _record != null)
+          AppButton(
+            isText: true,
+            width: AppIconSize.hero,
+            height: AppIconSize.hero,
+            onPressed: () => setState(() => _isEditing = true),
+            child: const HugeIcon(
+              icon: HugeIcons.strokeRoundedEdit02,
+              size: AppIconSize.md,
             ),
-          const HGap(AppSpacing.xs),
-        ],
-      ),
-      body: AnimatedSwitcher(
-        duration: AppMotion.normal,
-        switchInCurve: AppMotion.enter,
-        child: _buildBody(t),
-      ),
+          ),
+      ],
+      body: _isLoading
+          ? const Center(child: AppLoader())
+          : (_loadFailed || _record == null)
+          ? ErrorState(
+              title: t.common.somethingWentWrong,
+              message: t.common.couldNotLoadRecord,
+              onRetry: _loadRecord,
+              retryLabel: t.common.retry,
+            )
+          : AnimatedSwitcher(
+              duration: 220.ms,
+              child: _isEditing ? _buildEdit(t) : _buildDetail(t),
+            ),
     );
   }
 
-  Widget _buildBody(Translations t) {
-    if (_isLoading) {
-      return const Center(key: ValueKey('loading'), child: AppLoader(size: 32));
-    }
-
-    if (_loadFailed || _record == null) {
-      return ErrorState(
-        key: const ValueKey('error'),
-        title: t.common.somethingWentWrong,
-        message: t.common.couldNotLoadRecord,
-        onRetry: _loadRecord,
-      );
-    }
-
-    return _isEditing ? _buildEditForm(t) : _buildDetailView(t);
-  }
-
-  // ==========================================================================
-  // DETAIL
-  // ==========================================================================
-
-  Widget _buildDetailView(Translations t) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final record = _record!;
-
+  Widget _buildDetail(Translations t) {
+    final r = _record!;
+    final scheme = ShadTheme.of(context).colorScheme;
+    final tt = ShadTheme.of(context).textTheme;
+    final locale = Localizations.localeOf(context).languageCode;
     return ListView(
       key: const ValueKey('detail'),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.gutter,
-        AppSpacing.sm,
-        AppSpacing.gutter,
-        AppSpacing.huge,
-      ),
+      padding: const EdgeInsets.all(AppSpacing.gutter),
       children: [
-        EntranceFadeSlide(index: 0, child: _HeroHeader(record: record)),
-        const VGap(AppSpacing.xxl),
-
-        EntranceFadeSlide(
-          index: 1,
-          child: SectionHeader(title: t.common.summary),
-        ),
-        const VGap(AppSpacing.md),
-        EntranceFadeSlide(
-          index: 2,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        AppCard(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: _SummaryCard(
-                  icon: Icons.payments_rounded,
-                  label: t.common.cost,
-                  value: formatCurrency(record.cost),
-                  color: scheme.primary,
-                ),
+              Row(
+                children: [
+                  AppBadge(
+                    label: getMaintenanceTypeLabel(r.type, locale: locale),
+                  ),
+                  const Spacer(),
+                  Text(
+                    formatDate(r.date, locale: locale),
+                    style: tt.muted.copyWith(fontSize: AppTextScale.small),
+                  ),
+                ],
               ),
-              const HGap(AppSpacing.md),
-              Expanded(
-                child: _SummaryCard(
-                  icon: Icons.speed_rounded,
-                  label: t.common.mileage,
-                  value: record.mileage != null
-                      ? '${record.mileage} km'
-                      : 'N/A',
-                  color: scheme.secondary,
+              const VGap(AppSpacing.md),
+              Text(r.title, style: tt.h3.copyWith(fontWeight: FontWeight.w800)),
+              if ((r.garage ?? '').isNotEmpty) ...[
+                const VGap(AppSpacing.xxs),
+                Row(
+                  children: [
+                    HugeIcon(
+                      icon: HugeIcons.strokeRoundedLocation01,
+                      size: AppIconSize.sm,
+                      color: scheme.mutedForeground,
+                    ),
+                    const HGap(AppSpacing.xxs),
+                    Text(r.garage!, style: tt.muted),
+                  ],
                 ),
-              ),
+              ],
             ],
           ),
-        ),
-        const VGap(AppSpacing.xxl),
-
-        if (record.parts.isNotEmpty) ...[
-          EntranceFadeSlide(
-            index: 3,
-            child: SectionHeader(title: t.services.partsReplaced),
-          ),
-          const VGap(AppSpacing.md),
-          EntranceFadeSlide(
-            index: 4,
-            child: AppCard(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  for (final part in record.parts) _PartChip(part: part),
-                ],
+        ).animate().fadeIn(duration: 220.ms).slideY(begin: .03, end: 0),
+        const VGap(AppSpacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: MetricTile(
+                label: t.common.cost,
+                value: formatCurrency(r.cost, locale: locale),
+                icon: const HugeIcon(icon: HugeIcons.strokeRoundedMoney01),
               ),
             ),
+            const HGap(AppSpacing.md),
+            Expanded(
+              child: MetricTile(
+                label: t.common.mileage,
+                value: r.mileage != null
+                    ? formatMileage(r.mileage!)
+                    : t.common.notAvailable,
+                icon: const HugeIcon(icon: HugeIcons.strokeRoundedRoad01),
+              ),
+            ),
+          ],
+        ).animate(delay: 40.ms).fadeIn(),
+        if (r.parts.isNotEmpty) ...[
+          const VGap(AppSpacing.lg),
+          Text(
+            t.services.partsReplaced,
+            style: tt.large.copyWith(fontWeight: FontWeight.w700),
           ),
-          const VGap(AppSpacing.xxl),
+          const VGap(AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (final p in r.parts)
+                AppBadge(outline: true, label: getPartLabel(p, locale: locale)),
+            ],
+          ),
         ],
-
-        if (record.category != null && record.category!.isNotEmpty) ...[
-          EntranceFadeSlide(
-            index: 5,
-            child: SectionHeader(title: t.common.category),
+        if ((r.category ?? '').isNotEmpty) ...[
+          const VGap(AppSpacing.lg),
+          _infoCard(
+            context,
+            t.common.category,
+            r.category!,
+            HugeIcons.strokeRoundedTag01,
           ),
-          const VGap(AppSpacing.md),
-          EntranceFadeSlide(
-            index: 6,
-            child: AppCard(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.category_rounded,
-                    size: 20,
-                    color: scheme.tertiary,
-                  ),
-                  const HGap(AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      record.category!,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const VGap(AppSpacing.xxl),
         ],
-
-        if (record.notes != null && record.notes!.isNotEmpty) ...[
-          EntranceFadeSlide(
-            index: 7,
-            child: SectionHeader(title: t.common.notes),
-          ),
+        if ((r.notes ?? '').isNotEmpty) ...[
           const VGap(AppSpacing.md),
-          EntranceFadeSlide(
-            index: 8,
-            child: AppCard(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Text(
-                record.notes!,
-                style: theme.textTheme.bodyMedium?.copyWith(height: 1.7),
-              ),
-            ),
+          _infoCard(
+            context,
+            t.common.notes,
+            r.notes!,
+            HugeIcons.strokeRoundedNote01,
           ),
-          const VGap(AppSpacing.xxl),
         ],
-
-        if (record.nextServiceMileage != null) ...[
-          EntranceFadeSlide(
-            index: 9,
-            child: SectionHeader(title: t.services.schedule),
-          ),
+        if (r.nextServiceMileage != null) ...[
           const VGap(AppSpacing.md),
-          EntranceFadeSlide(
-            index: 10,
-            child: AppCard(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: scheme.primary.withValues(alpha: 0.12),
-                    ),
-                    child: Icon(
-                      Icons.event_repeat_rounded,
-                      size: 20,
-                      color: scheme.primary,
-                    ),
-                  ),
-                  const HGap(AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t.services.nextServiceDue,
-                          style: theme.textTheme.labelSmall,
-                        ),
-                        const VGap(2),
-                        Text(
-                          '${record.nextServiceMileage} km',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          _infoCard(
+            context,
+            t.services.nextServiceDue,
+            formatMileage(r.nextServiceMileage!),
+            HugeIcons.strokeRoundedCalendar03,
           ),
         ],
       ],
     );
   }
 
-  // ==========================================================================
-  // EDIT
-  // ==========================================================================
+  Widget _infoCard(
+    BuildContext context,
+    String label,
+    String value,
+    dynamic icon,
+  ) {
+    final scheme = ShadTheme.of(context).colorScheme;
+    final tt = ShadTheme.of(context).textTheme;
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          HugeIcon(icon: icon, size: AppIconSize.sm, color: scheme.primary),
+          const HGap(AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: tt.muted.copyWith(fontSize: AppTextScale.small),
+                ),
+                const VGap(AppSpacing.xxs),
+                Text(
+                  value,
+                  style: tt.small.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-  Widget _buildEditForm(Translations t) {
+  Widget _buildEdit(Translations t) {
     final vm = context.watch<MaintenanceViewModel>();
-
+    final locale = Localizations.localeOf(context).languageCode;
+    final tt = ShadTheme.of(context).textTheme;
+    final scheme = ShadTheme.of(context).colorScheme;
     return Form(
       key: _formKey,
       child: ListView(
         key: const ValueKey('edit'),
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.gutter,
-          AppSpacing.sm,
-          AppSpacing.gutter,
-          AppSpacing.huge,
-        ),
+        padding: const EdgeInsets.all(AppSpacing.gutter),
         children: [
-          EntranceFadeSlide(
-            index: 0,
-            child: _SelectField(
-              label: t.services.maintenanceType,
-              value: _selectedType,
-              items: [
-                for (final type in maintenanceTypesValues)
-                  DropdownMenuItem(
-                    value: type,
-                    child: Text(getMaintenanceTypeLabel(type)),
-                  ),
-              ],
-              onChanged: (v) =>
-                  setState(() => _selectedType = v ?? _selectedType),
-            ),
+          LabeledSelect<String>(
+            label: t.services.maintenanceType,
+            value: _selectedType,
+            items: [
+              for (final type in maintenanceTypesValues)
+                (type, getMaintenanceTypeLabel(type, locale: locale)),
+            ],
+            onChanged: (v) => setState(() => _selectedType = v),
           ),
-          const VGap(AppSpacing.lg),
-
-          EntranceFadeSlide(
-            index: 1,
-            child: AppTextField(
-              controller: _titleController,
-              label: t.common.title,
-              validator: (v) =>
-                  Validators.required(v, fieldName: t.common.title),
-            ),
+          const VGap(AppSpacing.md),
+          AppTextField(
+            controller: _titleController,
+            label: t.common.title,
+            validator: (v) => Validators.required(v, fieldName: t.common.title),
           ),
-          const VGap(AppSpacing.lg),
-
-          EntranceFadeSlide(
-            index: 2,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: AppTextField(
-                    controller: _costController,
-                    label: t.common.cost,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    validator: (v) =>
-                        Validators.positiveNumber(v, fieldName: t.common.cost),
+          const VGap(AppSpacing.md),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: AppTextField(
+                  controller: _costController,
+                  label: t.common.cost,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
                   ),
+                  validator: (v) =>
+                      Validators.positiveNumber(v, fieldName: t.common.cost),
                 ),
-                const HGap(AppSpacing.md),
-                Expanded(
-                  child: AppTextField(
-                    controller: _mileageController,
-                    label: t.common.mileage,
-                    keyboardType: TextInputType.number,
-                    validator: Validators.mileage,
-                  ),
+              ),
+              const HGap(AppSpacing.md),
+              Expanded(
+                child: AppTextField(
+                  controller: _mileageController,
+                  label: t.common.mileage,
+                  keyboardType: TextInputType.number,
+                  validator: Validators.mileage,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const VGap(AppSpacing.lg),
-
-          EntranceFadeSlide(
-            index: 3,
-            child: AppTextField(
-              controller: _garageController,
-              label: t.garage.garage,
-              prefixIcon: const Icon(Icons.store_rounded, size: 20),
-            ),
-          ),
-          const VGap(AppSpacing.lg),
-
-          EntranceFadeSlide(
-            index: 4,
-            child: AppTextField(
-              controller: _categoryController,
-              label: t.common.category,
-              prefixIcon: const Icon(Icons.category_rounded, size: 20),
-            ),
-          ),
-          const VGap(AppSpacing.lg),
-
-          EntranceFadeSlide(
-            index: 5,
-            child: _DateField(
-              label: t.common.date,
-              value: _selectedDate,
-              onChanged: (d) => setState(() => _selectedDate = d),
-            ),
-          ),
-          const VGap(AppSpacing.lg),
-
-          EntranceFadeSlide(
-            index: 6,
-            child: AppTextField(
-              controller: _nextServiceController,
-              label: t.services.nextServiceKm,
-              keyboardType: TextInputType.number,
-              validator: (v) =>
-                  v == null || v.trim().isEmpty ? null : Validators.mileage(v),
-            ),
-          ),
-          const VGap(AppSpacing.xxl),
-
-          EntranceFadeSlide(
-            index: 7,
-            child: _PartsSelector(
-              selected: _selectedParts,
-              onAdd: (id) => setState(() => _selectedParts.add(id)),
-              onRemove: (id) => setState(() => _selectedParts.remove(id)),
-            ),
-          ),
-          const VGap(AppSpacing.lg),
-
-          EntranceFadeSlide(
-            index: 8,
-            child: AppTextField(
-              controller: _notesController,
-              label: t.common.notes,
-              maxLines: 4,
-            ),
-          ),
-          const VGap(AppSpacing.xl),
-
-          ErrorFeedback(error: vm.error),
-
-          AppButton(
-            width: double.infinity,
-            onPressed: vm.isLoading ? null : _save,
-            isLoading: vm.isLoading,
-            gradient: AppGradients.primary,
-            child: Text(
-              t.common.save,
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-                color: Colors.white,
+          const VGap(AppSpacing.md),
+          AppTextField(
+            controller: _garageController,
+            label: t.garage.garage,
+            prefixIcon: const Padding(
+              padding: EdgeInsets.only(
+                left: AppSpacing.sm,
+                right: AppSpacing.xs,
+              ),
+              child: HugeIcon(
+                icon: HugeIcons.strokeRoundedStore01,
+                size: AppIconSize.sm,
               ),
             ),
           ),
           const VGap(AppSpacing.md),
+          AppTextField(
+            controller: _categoryController,
+            label: t.common.category,
+            prefixIcon: const Padding(
+              padding: EdgeInsets.only(
+                left: AppSpacing.sm,
+                right: AppSpacing.xs,
+              ),
+              child: HugeIcon(
+                icon: HugeIcons.strokeRoundedTag01,
+                size: AppIconSize.sm,
+              ),
+            ),
+          ),
+          const VGap(AppSpacing.md),
+          Text(
+            t.common.date,
+            style: tt.small.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const VGap(AppSpacing.xs),
           AppButton(
+            isOutlined: true,
+            width: double.infinity,
+            height: AppIconSize.hero,
+            onPressed: () async {
+              final now = DateTime.now();
+              final picked = await showAppDatePicker(
+                context: context,
+                initialDate: _selectedDate ?? now,
+                firstDate: DateTime(2000),
+                lastDate: now,
+              );
+              if (picked != null) setState(() => _selectedDate = picked);
+            },
+            child: Row(
+              children: [
+                const HugeIcon(
+                  icon: HugeIcons.strokeRoundedCalendar03,
+                  size: AppIconSize.sm,
+                ),
+                const HGap(AppSpacing.xs),
+                Text(
+                  _selectedDate != null
+                      ? formatDate(_selectedDate!, locale: locale)
+                      : t.common.selectDate,
+                ),
+              ],
+            ),
+          ),
+          const VGap(AppSpacing.md),
+          AppTextField(
+            controller: _nextServiceController,
+            label: t.services.nextServiceKm,
+            keyboardType: TextInputType.number,
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? null : Validators.mileage(v),
+          ),
+          const VGap(AppSpacing.md),
+          _partsSelector(context, locale),
+          const VGap(AppSpacing.md),
+          AppTextField(
+            controller: _notesController,
+            label: t.common.notes,
+            maxLines: 4,
+          ),
+          if (vm.error != null) ...[
+            const VGap(AppSpacing.sm),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.xs),
+              decoration: BoxDecoration(
+                color: scheme.destructive.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(AppRadius.input),
+                border: Border.all(
+                  color: scheme.destructive.withValues(alpha: 0.25),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    LucideIcons.circleAlert,
+                    size: AppIconSize.sm,
+                    color: scheme.destructive,
+                  ),
+                  const HGap(AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      localizeApiException(vm.error, t),
+                      style: tt.small.copyWith(color: scheme.destructive),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const VGap(AppSpacing.lg),
+          AppPrimaryButton(
+            label: t.common.save,
+            onPressed: vm.isLoading ? null : _save,
+            isLoading: vm.isLoading,
+          ),
+          const VGap(AppSpacing.sm),
+          AppButton(
+            isOutlined: true,
+            width: double.infinity,
             onPressed: vm.isLoading
                 ? null
                 : () => setState(() => _isEditing = false),
-            isOutlined: true,
             child: Text(t.common.cancel),
           ),
         ],
@@ -548,19 +530,77 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
     );
   }
 
+  Widget _partsSelector(BuildContext context, String locale) {
+    final t = Translations.of(context);
+    final scheme = ShadTheme.of(context).colorScheme;
+    final tt = ShadTheme.of(context).textTheme;
+    final remaining = _availableParts
+        .where((p) => !_selectedParts.contains(p))
+        .toList();
+    final selectedChips = _selectedParts.map((id) {
+      return AppButton(
+        isOutlined: true,
+        height: 34,
+        onPressed: () => setState(() => _selectedParts.remove(id)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              getPartLabel(id, locale: locale),
+              style: TextStyle(
+                fontSize: AppTextScale.small,
+                color: scheme.primary,
+              ),
+            ),
+            const HGap(AppSpacing.xxs),
+            const HugeIcon(
+              icon: HugeIcons.strokeRoundedCancel01,
+              size: AppIconSize.sm,
+            ),
+          ],
+        ),
+      );
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t.services.partsReplaced,
+          style: tt.small.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const VGap(AppSpacing.xs),
+        LabeledSelect<String>(
+          value: null,
+          placeholder: remaining.isEmpty
+              ? t.services.allPartsAdded
+              : t.services.addPartsReplaced,
+          enabled: remaining.isNotEmpty,
+          items: [
+            for (final id in remaining) (id, getPartLabel(id, locale: locale)),
+          ],
+          onChanged: (id) => setState(() => _selectedParts.add(id)),
+        ),
+        if (_selectedParts.isNotEmpty) ...[
+          const VGap(AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: selectedChips,
+          ),
+        ],
+      ],
+    );
+  }
+
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-
-    final t = context.t;
     final vm = context.read<MaintenanceViewModel>();
     if (vm.isLoading) return;
-
     final request = UpdateMaintenanceRequest(
       type: _selectedType,
       title: _titleController.text.trim(),
       cost: double.tryParse(_costController.text.trim()),
-      // Safe parsing: `int.parse` threw on a non-numeric field even though the
-      // text input is only a soft keyboard hint.
       mileage: int.tryParse(_mileageController.text.trim()),
       date: _selectedDate,
       garage: _emptyToNull(_garageController),
@@ -569,430 +609,26 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
       parts: _selectedParts.isEmpty ? null : List<String>.from(_selectedParts),
       nextServiceMileage: int.tryParse(_nextServiceController.text.trim()),
     );
-
-    final success = await vm.updateRecord(widget.maintenanceId, request);
-
+    final ok = await vm.updateRecord(widget.maintenanceId, request);
     if (!mounted) return;
-
-    if (success) {
+    final t = Translations.of(context);
+    if (ok) {
       setState(() => _isEditing = false);
       _loadRecord();
+      ShadToaster.of(
+        context,
+      ).show(ShadToast(description: Text(t.common.updated)));
     } else {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(vm.error?.message ?? t.common.error)),
-        );
+      ShadToaster.of(context).show(
+        ShadToast.destructive(
+          description: Text(localizeApiException(vm.error, t)),
+        ),
+      );
     }
   }
 
   static String? _emptyToNull(TextEditingController c) {
-    final text = c.text.trim();
-    return text.isEmpty ? null : text;
-  }
-}
-
-// ============================================================================
-// PRIVATE SUB-VIEWS
-// ============================================================================
-
-/// Gradient hero card at the top of the detail view.
-class _HeroHeader extends StatelessWidget {
-  const _HeroHeader({required this.record});
-
-  final Maintenance record;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      decoration: BoxDecoration(
-        gradient: AppGradients.primary,
-        borderRadius: BorderRadius.circular(AppRadius.sheet),
-        boxShadow: [
-          BoxShadow(
-            color: theme.colorScheme.primary.withValues(alpha: 0.28),
-            blurRadius: 24,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Hero(
-                tag: 'maintenance-status-${record.id}',
-                child: Material(
-                  color: Colors.transparent,
-                  child: StatusBadge(status: record.type),
-                ),
-              ),
-              Text(
-                formatDate(record.date),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: Colors.white70,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          const VGap(AppSpacing.lg),
-          Text(
-            record.title,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          if (record.garage != null && record.garage!.isNotEmpty) ...[
-            const VGap(AppSpacing.xs),
-            Row(
-              children: [
-                const Icon(
-                  Icons.location_on_rounded,
-                  size: 16,
-                  color: Colors.white70,
-                ),
-                const HGap(AppSpacing.xs),
-                Expanded(
-                  child: Text(
-                    record.garage!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white70,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Compact stat tile used for cost / mileage.
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: color.withValues(alpha: 0.16)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: color, size: 20),
-          const VGap(AppSpacing.md),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w900,
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
-          ),
-          const VGap(2),
-          Text(
-            label,
-            style: theme.textTheme.labelSmall,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Read-only pill for one replaced part.
-class _PartChip extends StatelessWidget {
-  const _PartChip({required this.part});
-
-  final String part;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppRadius.badge),
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.18)),
-      ),
-      child: Text(
-        getPartLabel(part),
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: scheme.primary,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-/// Labelled dropdown that matches the app's input styling.
-class _SelectField extends StatelessWidget {
-  const _SelectField({
-    required this.label,
-    required this.value,
-    required this.items,
-    required this.onChanged,
-  });
-
-  final String label;
-  final String value;
-  final List<DropdownMenuItem<String>> items;
-  final ValueChanged<String?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return _FieldShell(
-      label: label,
-      child: DropdownButtonFormField<String>(
-        initialValue: items.any((i) => i.value == value) ? value : null,
-        items: items,
-        onChanged: onChanged,
-        isExpanded: true,
-        borderRadius: BorderRadius.circular(AppRadius.input),
-        icon: const Icon(Icons.keyboard_arrow_down_rounded),
-        decoration: const InputDecoration(
-          contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-        ),
-      ),
-    );
-  }
-}
-
-/// Labelled tappable field showing the selected date.
-class _DateField extends StatelessWidget {
-  const _DateField({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String label;
-  final DateTime? value;
-  final ValueChanged<DateTime?> onChanged;
-
-  Future<void> _pick(BuildContext context) async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: value ?? now,
-      firstDate: DateTime(2000),
-      lastDate: now,
-    );
-    if (picked != null) onChanged(picked);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return _FieldShell(
-      label: label,
-      child: Material(
-        color: theme.inputDecorationTheme.fillColor,
-        borderRadius: BorderRadius.circular(AppRadius.input),
-        child: InkWell(
-          onTap: () => _pick(context),
-          borderRadius: BorderRadius.circular(AppRadius.input),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.input),
-              border: Border.all(color: theme.colorScheme.outline),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.calendar_today_rounded,
-                  size: 18,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const HGap(AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    value != null
-                        ? formatDate(value!)
-                        : context.t.common.selectDate,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: value != null
-                          ? theme.colorScheme.onSurface
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Icon(
-                  Icons.expand_more_rounded,
-                  size: 20,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Multi-select for the parts that were replaced.
-class _PartsSelector extends StatelessWidget {
-  const _PartsSelector({
-    required this.selected,
-    required this.onAdd,
-    required this.onRemove,
-  });
-
-  final List<String> selected;
-  final ValueChanged<String> onAdd;
-  final ValueChanged<String> onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = context.t;
-    final remaining = _MaintenanceDetailScreenState._availableParts
-        .where((p) => !selected.contains(p))
-        .toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _FieldLabel(label: t.services.partsReplaced),
-        const VGap(AppSpacing.xs),
-        DropdownButtonFormField<String>(
-          initialValue: null,
-          hint: Text(
-            remaining.isEmpty
-                ? t.services.allPartsAdded
-                : t.services.addPartsReplaced,
-            style: theme.textTheme.bodyMedium,
-          ),
-          isExpanded: true,
-          borderRadius: BorderRadius.circular(AppRadius.input),
-          decoration: const InputDecoration(
-            contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          ),
-          items: [
-            for (final part in remaining)
-              DropdownMenuItem(
-                value: part,
-                child: Text(
-                  getPartLabel(part),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-          ],
-          onChanged: (id) {
-            if (id != null) onAdd(id);
-          },
-        ),
-        if (selected.isNotEmpty) ...[
-          const VGap(AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: [
-              for (final part in selected)
-                InputChip(
-                  label: Text(getPartLabel(part)),
-                  onDeleted: () => onRemove(part),
-                  deleteIcon: const Icon(Icons.close_rounded, size: 16),
-                  side: BorderSide(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.25),
-                  ),
-                  backgroundColor: theme.colorScheme.primary.withValues(
-                    alpha: 0.06,
-                  ),
-                  labelStyle: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Shared floating-label wrapper so custom fields line up with [AppTextField].
-class _FieldShell extends StatelessWidget {
-  const _FieldShell({required this.label, required this.child});
-
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _FieldLabel(label: label),
-        const VGap(AppSpacing.xs),
-        child,
-      ],
-    );
-  }
-}
-
-class _FieldLabel extends StatelessWidget {
-  const _FieldLabel({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Text(
-        label,
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
+    final v = c.text.trim();
+    return v.isEmpty ? null : v;
   }
 }

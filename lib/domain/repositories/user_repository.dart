@@ -1,3 +1,5 @@
+import 'package:image_picker/image_picker.dart';
+
 import '../../core/network/api_client.dart';
 import '../../data/models/user.dart';
 
@@ -17,4 +19,6 @@ abstract class IUserRepository {
     required String currentPassword,
     required String newPassword,
   });
+  Future<Result<UserProfile>> uploadAvatar(XFile file);
+  Future<Result<UserProfile>> deleteAvatar();
 }

@@ -1,172 +1,431 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../../../app/theme/index.dart';
+import '../../../core/utils/api_error_localizer.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_date_picker.dart';
+import '../../../core/widgets/app_refresh.dart';
+import '../../../core/widgets/app_scaffold.dart';
+import '../../../core/widgets/app_spacing.dart';
+import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/car_picker_sheet.dart';
+import '../../../core/widgets/car_silhouette.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/loading_states.dart';
 import '../../../data/models/car_part.dart';
+import '../../../l10n/translations/strings.g.dart';
 import '../../viewmodels/car_part_viewmodel.dart';
-import '../common_view.dart';
+import '../../viewmodels/diagnostics_viewmodel.dart';
+import '../../viewmodels/garage_viewmodel.dart';
 
 class HealthScreen extends StatefulWidget {
   final String carId;
-
   const HealthScreen({required this.carId, super.key});
-
   @override
   State<HealthScreen> createState() => _HealthScreenState();
 }
 
 class _HealthScreenState extends State<HealthScreen> {
+  String _carId = '';
+
   @override
   void initState() {
     super.initState();
+    _carId = widget.carId;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<CarPartViewModel>().loadParts(widget.carId);
+      final garageVM = context.read<GarageViewModel>();
+      if (garageVM.cars.isEmpty) garageVM.loadCars();
+      if (_carId.isNotEmpty) {
+        context.read<CarPartViewModel>().loadParts(_carId);
+      } else if (garageVM.cars.isNotEmpty) {
+        _selectCar(garageVM.cars.first.id);
+      }
+      context.read<DiagnosticsViewModel>().checkHealth();
     });
   }
 
   @override
+  void didUpdateWidget(covariant HealthScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.carId != widget.carId && widget.carId.isNotEmpty) {
+      _carId = widget.carId;
+      context.read<CarPartViewModel>().loadParts(_carId);
+    }
+  }
+
+  void _selectCar(String carId) {
+    if (!mounted) return;
+    setState(() => _carId = carId);
+    context.read<CarPartViewModel>().loadParts(carId);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = context.t;
+    final t = Translations.of(context);
     final partVM = context.watch<CarPartViewModel>();
+    final garageVM = context.watch<GarageViewModel>();
+    final tt = ShadTheme.of(context).textTheme;
+    final healthScore = calculateHealthScore([
+      for (final p in partVM.parts) {'partId': p.partId, 'status': p.status},
+    ]);
+    final healthColor = getHealthColor(healthScore);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(t.parts.parts),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.help_outline_rounded),
-            tooltip: t.parts.partStatusLegend,
-            onPressed: _showLegend,
-          ),
-          const HGap(AppSpacing.xs),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: () => partVM.loadParts(widget.carId),
-        child: partVM.isLoading && partVM.parts.isEmpty
-            ? const _HealthSkeleton()
-            : SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.gutter,
-                  AppSpacing.sm,
-                  AppSpacing.gutter,
-                  AppSpacing.huge,
+    if (_carId.isEmpty && garageVM.cars.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _carId.isEmpty && garageVM.cars.isNotEmpty) {
+          _selectCar(garageVM.cars.first.id);
+        }
+      });
+    }
+
+    if (_carId.isEmpty) {
+      return AppScaffold(
+        title: t.common.health,
+        body: garageVM.isLoading
+            ? const Center(child: AppLoader())
+            : garageVM.error != null
+            ? ErrorState(
+                title: t.common.error,
+                message: localizeApiError(
+                  garageVM.error!.code,
+                  t,
+                  fallback: t.errors.unknownError,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    EntranceFadeSlide(
-                      child: AppCard(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.xl,
-                          horizontal: AppSpacing.lg,
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              t.parts.vehicleHealthMap,
-                              style: theme.textTheme.titleLarge,
-                              textAlign: TextAlign.center,
-                            ),
-                            const VGap(AppSpacing.xs),
-                            Text(
-                              t.parts.tapZonesHint,
-                              style: theme.textTheme.bodyMedium,
-                              textAlign: TextAlign.center,
-                            ),
-                            const VGap(AppSpacing.xl),
-                            // Bounded so the silhouette never forces the
-                            // silhouette card wider than the viewport.
-                            LayoutBuilder(
-                              builder: (context, constraints) => Center(
-                                child: CarSilhouette(
-                                  parts: [
-                                    for (final p in partVM.parts)
-                                      {'partId': p.partId, 'status': p.status},
-                                  ],
-                                  onPartTap: _showPartEditor,
-                                  size: constraints.maxWidth * 0.78,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const VGap(AppSpacing.xxl),
-
-                    // Never render a bare heading over an empty list.
-                    if (partVM.parts.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.xxl),
-                        child: EmptyState(
-                          title: t.parts.noPartsTracked,
-                          subtitle: t.parts.noPartsTrackedSubtitle,
-                          icon: Icons.car_crash_outlined,
-                        ),
-                      )
-                    else ...[
-                      SectionHeader(title: t.parts.partCategories),
-                      const VGap(AppSpacing.md),
-                      _GroupedParts(
-                        onPartTap: (part) => _openEditor(part.partId),
-                      ),
-                    ],
-                  ],
+                onRetry: garageVM.loadCars,
+                retryLabel: t.common.retry,
+              )
+            : EmptyState(
+                title: t.garage.noVehicles,
+                subtitle: t.garage.noVehiclesSubtitle,
+                icon: LucideIcons.car,
+                action: AppPrimaryButton(
+                  width: 220,
+                  label: t.garage.addCar,
+                  onPressed: () => context.push('/garage/add'),
                 ),
               ),
-      ),
+      );
+    }
+
+    final selectedCar = garageVM.cars.where((c) => c.id == _carId).firstOrNull;
+
+    return AppScaffold(
+      title: t.common.health,
+      actions: [
+        if (garageVM.cars.length > 1)
+          AppButton(
+            isText: true,
+            onPressed: () => _showCarPicker(context, garageVM),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: (MediaQuery.sizeOf(context).width * 0.4).clamp(
+                      120.0,
+                      200.0,
+                    ),
+                  ),
+                  child: Text(
+                    selectedCar != null
+                        ? '${selectedCar.make} ${selectedCar.model}'
+                        : t.garage.vehicles,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: AppTextScale.base),
+                  ),
+                ),
+                const HGap(AppSpacing.xxs),
+                const HugeIcon(
+                  icon: HugeIcons.strokeRoundedArrowDown01,
+                  size: AppIconSize.sm,
+                ),
+              ],
+            ),
+          ),
+        AppButton(
+          isText: true,
+          width: AppIconSize.hero,
+          height: AppIconSize.hero,
+          onPressed: _showLegend,
+          child: const HugeIcon(
+            icon: HugeIcons.strokeRoundedHelpCircle,
+            size: AppIconSize.md,
+          ),
+        ),
+      ],
+      body: partVM.isLoading && partVM.parts.isEmpty
+          ? const Center(child: AppLoader())
+          : AppRefresh(
+              onRefresh: () => partVM.loadParts(_carId),
+              child: ListView(
+                padding: const EdgeInsets.all(AppSpacing.gutter),
+                children: [
+                  _BackendStatusCard().animate().fadeIn(duration: 220.ms),
+                  const VGap(AppSpacing.md),
+                  AppCard(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      children: [
+                        Text(
+                          t.parts.vehicleHealthMap,
+                          style: tt.h4.copyWith(fontWeight: FontWeight.w800),
+                          textAlign: TextAlign.center,
+                        ),
+                        const VGap(AppSpacing.xxs),
+                        Text(
+                          t.parts.tapZonesHint,
+                          style: tt.muted,
+                          textAlign: TextAlign.center,
+                        ),
+                        if (partVM.parts.isNotEmpty) ...[
+                          const VGap(AppSpacing.md),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ShadProgress(
+                                  value: (healthScore / 100).clamp(0, 1),
+                                  minHeight: AppSpacing.xs,
+                                  color: healthColor,
+                                ),
+                              ),
+                              const HGap(AppSpacing.sm),
+                              AppBadge(
+                                label:
+                                    '${getHealthLabel(healthScore)} $healthScore%',
+                              ),
+                            ],
+                          ),
+                        ],
+                        const VGap(AppSpacing.lg),
+                        LayoutBuilder(
+                          builder: (context, c) => Center(
+                            child: CarSilhouette(
+                              parts: [
+                                for (final p in partVM.parts)
+                                  {'partId': p.partId, 'status': p.status},
+                              ],
+                              onPartTap: _openEditor,
+                              size: c.maxWidth * 0.78,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ).animate(delay: 40.ms).fadeIn().slideY(begin: .04, end: 0),
+                  const VGap(AppSpacing.xl),
+                  if (partVM.parts.isEmpty)
+                    partVM.error != null
+                        ? ErrorState(
+                            title: t.common.error,
+                            message: localizeApiError(
+                              partVM.error!.code,
+                              t,
+                              fallback: t.errors.unknownError,
+                            ),
+                            onRetry: () => partVM.loadParts(_carId),
+                          )
+                        : EmptyState(
+                            title: t.parts.noPartsTracked,
+                            subtitle: t.parts.noPartsTrackedSubtitle,
+                            icon: LucideIcons.car,
+                          )
+                  else ...[
+                    Text(
+                      t.parts.partCategories,
+                      style: tt.large.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const VGap(AppSpacing.sm),
+                    ..._groupedParts(context, partVM),
+                  ],
+                ],
+              ),
+            ),
     );
   }
 
-  void _showPartEditor(String partId) => _openEditor(partId);
+  List<Widget> _groupedParts(BuildContext context, CarPartViewModel vm) {
+    final t = Translations.of(context);
+    final tt = ShadTheme.of(context).textTheme;
+    final scheme = ShadTheme.of(context).colorScheme;
+    final locale = Localizations.localeOf(context).languageCode;
+    final groups = [
+      ('engineParts', t.parts.engineParts),
+      ('brakeParts', t.parts.brakeParts),
+      ('suspensionParts', t.parts.suspensionParts),
+      ('tireParts', t.parts.tireParts),
+      ('bodyParts', t.parts.bodyParts),
+      ('electricalParts', t.parts.electricalParts),
+    ];
+    final out = <Widget>[];
+    for (final (key, label) in groups) {
+      final parts = vm.getPartsByGroup(key);
+      if (parts.isEmpty) continue;
+      out.add(
+        Padding(
+          padding: const EdgeInsets.only(
+            top: AppSpacing.sm,
+            bottom: AppSpacing.xs,
+          ),
+          child: Text(
+            label,
+            style: tt.small.copyWith(
+              fontWeight: FontWeight.w700,
+              color: scheme.mutedForeground,
+            ),
+          ),
+        ),
+      );
+      for (final part in parts) {
+        final statusColors = statusColorsFor(ShadTheme.of(context).brightness);
+        final color = statusColors[part.status] ?? scheme.primary;
+        out.add(
+          AppCard(
+            margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            onTap: () => _openEditor(part.partId),
+            child: Row(
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const HGap(AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        getPartLabel(part.partId, locale: locale),
+                        style: tt.small.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      if (part.replacedAt != null)
+                        Text(
+                          '${t.common.updated}: ${formatDate(part.replacedAt!, locale: locale)}',
+                          style: tt.muted.copyWith(
+                            fontSize: AppTextScale.small,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                AppBadge(
+                  outline: true,
+                  label: getPartStatusLabel(part.status, locale: locale),
+                ),
+                const HGap(AppSpacing.xs),
+                HugeIcon(
+                  icon: HugeIcons.strokeRoundedArrowRight01,
+                  size: AppIconSize.sm,
+                  color: scheme.mutedForeground,
+                ),
+              ],
+            ),
+          ).animate().fadeIn(duration: 200.ms),
+        );
+      }
+    }
+    return out;
+  }
 
   void _openEditor(String partId) {
-    AppBottomSheet.show(
+    showShadSheet<void>(
       context: context,
-      title: Text(getPartLabel(partId)),
-      child: _PartEditorSheet(carId: widget.carId, partId: partId),
+      side: ShadSheetSide.bottom,
+      builder: (ctx) => _PartEditorSheet(carId: _carId, partId: partId),
     );
   }
 
   void _showLegend() {
-    AppBottomSheet.show(
+    final t = Translations.of(context);
+    showShadSheet<void>(
       context: context,
-      title: Text(context.t.parts.partStatusLegend),
-      child: const Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.gutter,
-          0,
-          AppSpacing.gutter,
-          AppSpacing.huge,
+      side: ShadSheetSide.bottom,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                t.parts.partStatusLegend,
+                style: ShadTheme.of(ctx).textTheme.h4,
+              ),
+              const VGap(AppSpacing.md),
+              const PartStatusLegend(),
+              const VGap(AppSpacing.sm),
+            ],
+          ),
         ),
-        child: PartStatusLegend(),
       ),
+    );
+  }
+
+  void _showCarPicker(BuildContext context, GarageViewModel garageVM) {
+    showCarPickerSheet(
+      context: context,
+      title: Translations.of(context).garage.vehicles,
+      vehicles: [
+        for (final car in garageVM.cars) (car.id, '${car.make} ${car.model}'),
+      ],
+      onSelected: _selectCar,
     );
   }
 }
 
-class _HealthSkeleton extends StatelessWidget {
-  const _HealthSkeleton();
-
+class _BackendStatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.gutter),
-      children: const [
-        AppSkeleton(
-          height: 320,
-          borderRadius: BorderRadius.all(Radius.circular(AppRadius.sheet)),
-        ),
-        VGap(AppSpacing.xxl),
-        AppSkeleton(height: 18, width: 150),
-        VGap(AppSpacing.md),
-        AppSkeleton(height: 72),
-        VGap(AppSpacing.sm),
-        AppSkeleton(height: 72),
-      ],
+    final t = Translations.of(context);
+    final vm = context.watch<DiagnosticsViewModel>();
+    final ok = vm.error == null && vm.status != null;
+    final color = ok ? StatusColors.active : StatusColors.damaged;
+    return AppCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          HugeIcon(
+            icon: HugeIcons.strokeRoundedCloud,
+            size: AppIconSize.md,
+            color: color,
+          ),
+          const HGap(AppSpacing.sm),
+          Expanded(
+            child: Text(
+              ok ? t.common.connected : t.common.offline,
+              style: ShadTheme.of(
+                context,
+              ).textTheme.small.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          if (vm.isLoading)
+            const SizedBox(width: 20, height: 20, child: AppLoader(size: 20))
+          else
+            AppButton(
+              isText: true,
+              onPressed: () => vm.checkHealth(),
+              child: Text(t.common.retry),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -174,9 +433,7 @@ class _HealthSkeleton extends StatelessWidget {
 class _PartEditorSheet extends StatefulWidget {
   final String carId;
   final String partId;
-
   const _PartEditorSheet({required this.carId, required this.partId});
-
   @override
   State<_PartEditorSheet> createState() => _PartEditorSheetState();
 }
@@ -186,6 +443,13 @@ class _PartEditorSheetState extends State<_PartEditorSheet> {
   DateTime? _replacedAt;
   final _mileageController = TextEditingController();
   final _notesController = TextEditingController();
+  static const _partStatuses = [
+    'original',
+    'replaced',
+    'serviced',
+    'worn',
+    'damaged',
+  ];
 
   @override
   void initState() {
@@ -193,11 +457,11 @@ class _PartEditorSheetState extends State<_PartEditorSheet> {
     final partVM = context.read<CarPartViewModel>();
     final matches = partVM.parts.where((p) => p.partId == widget.partId);
     if (matches.isNotEmpty) {
-      final part = matches.first;
-      _selectedStatus = part.status;
-      _replacedAt = part.replacedAt;
-      _mileageController.text = part.mileageAtReplacement?.toString() ?? '';
-      _notesController.text = part.notes ?? '';
+      final p = matches.first;
+      _selectedStatus = p.status;
+      _replacedAt = p.replacedAt;
+      _mileageController.text = p.mileageAtReplacement?.toString() ?? '';
+      _notesController.text = p.notes ?? '';
     }
   }
 
@@ -210,222 +474,183 @@ class _PartEditorSheetState extends State<_PartEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = context.t;
+    final t = Translations.of(context);
     final partVM = context.watch<CarPartViewModel>();
-
-    // Scrollable + shrink-wrapped: the sheet grows with the keyboard, and a
-    // plain Column overflowed on short viewports.
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.gutter,
-        AppSpacing.xs,
-        AppSpacing.gutter,
-        0,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(t.parts.partStatus, style: theme.textTheme.titleMedium),
-          const VGap(AppSpacing.md),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+    final isTracked = partVM.parts.any((p) => p.partId == widget.partId);
+    final scheme = ShadTheme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              getPartLabel(
+                widget.partId,
+                locale: Localizations.localeOf(context).languageCode,
+              ),
+              style: ShadTheme.of(context).textTheme.h4,
+            ),
+            const VGap(AppSpacing.md),
+            Text(
+              t.parts.partStatus,
+              style: ShadTheme.of(
+                context,
+              ).textTheme.small.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const VGap(AppSpacing.xs),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
               children: [
-                for (final s in _partStatuses) ...[
-                  ChoiceChip(
-                    label: Text(getPartStatusLabel(s)),
-                    selected: _selectedStatus == s,
-                    showCheckmark: false,
-                    onSelected: (selected) {
-                      if (selected) setState(() => _selectedStatus = s);
-                    },
-                    selectedColor: theme.colorScheme.primary.withValues(
-                      alpha: 0.12,
-                    ),
-                    labelStyle: theme.textTheme.labelMedium?.copyWith(
-                      color: _selectedStatus == s
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant,
-                      fontWeight: _selectedStatus == s
-                          ? FontWeight.w800
-                          : FontWeight.w500,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.badge),
+                for (final s in _partStatuses)
+                  AppButton(
+                    isOutlined: true,
+                    onPressed: () => setState(() => _selectedStatus = s),
+                    color: _selectedStatus == s
+                        ? scheme.primary.withValues(alpha: .12)
+                        : null,
+                    child: Text(
+                      getPartStatusLabel(
+                        s,
+                        locale: Localizations.localeOf(context).languageCode,
+                      ),
                     ),
                   ),
-                  const HGap(AppSpacing.xs),
-                ],
               ],
             ),
-          ),
-          const VGap(AppSpacing.lg),
-          AppTextField(
-            controller: _mileageController,
-            label: t.parts.mileageAtMaintenance,
-            keyboardType: TextInputType.number,
-            hint: '0 km',
-            prefixIcon: const Icon(Icons.speed_rounded, size: 20),
-          ),
-          const VGap(AppSpacing.md),
-          AppTextField(
-            controller: _notesController,
-            label: t.common.notes,
-            hint: t.parts.conditionDetailsHint,
-            maxLines: 3,
-            minLines: 2,
-          ),
-          const VGap(AppSpacing.lg),
-          AppButton(
-            width: double.infinity,
-            onPressed: partVM.isLoading ? null : _save,
-            isLoading: partVM.isLoading,
-            gradient: AppGradients.primary,
-            child: Text(
-              t.common.save,
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
+            const VGap(AppSpacing.md),
+            AppButton(
+              isOutlined: true,
+              width: double.infinity,
+              onPressed: () async {
+                final now = DateTime.now();
+                final picked = await showAppDatePicker(
+                  context: context,
+                  initialDate: _replacedAt ?? now,
+                  firstDate: DateTime(2000),
+                  lastDate: now,
+                );
+                if (picked != null) setState(() => _replacedAt = picked);
+              },
+              child: Row(
+                children: [
+                  const HugeIcon(
+                    icon: HugeIcons.strokeRoundedCalendar03,
+                    size: AppIconSize.sm,
+                  ),
+                  const HGap(AppSpacing.xs),
+                  Text(
+                    _replacedAt != null
+                        ? formatDate(
+                            _replacedAt!,
+                            locale: Localizations.localeOf(
+                              context,
+                            ).languageCode,
+                          )
+                        : t.common.selectDate,
+                  ),
+                ],
               ),
             ),
-          ),
-          const VGap(AppSpacing.md),
-        ],
+            const VGap(AppSpacing.md),
+            AppTextField(
+              controller: _mileageController,
+              label: t.parts.mileageAtMaintenance,
+              keyboardType: TextInputType.number,
+            ),
+            const VGap(AppSpacing.md),
+            AppTextField(
+              controller: _notesController,
+              label: t.common.notes,
+              hint: t.parts.conditionDetailsHint,
+              maxLines: 3,
+              minLines: 2,
+            ),
+            const VGap(AppSpacing.lg),
+            AppPrimaryButton(
+              label: t.common.save,
+              onPressed: partVM.isLoading ? null : _save,
+              isLoading: partVM.isLoading,
+            ),
+            if (isTracked) ...[
+              const VGap(AppSpacing.sm),
+              AppDestructiveButton(
+                label: t.common.delete,
+                onPressed: partVM.isLoading ? null : _confirmDelete,
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
-
-  static const _partStatuses = <String>[
-    'original',
-    'replaced',
-    'serviced',
-    'worn',
-    'damaged',
-  ];
 
   Future<void> _save() async {
     final vm = context.read<CarPartViewModel>();
-    if (vm.isLoading) return;
-
+    if (vm.isLoading || widget.carId.isEmpty) return;
     final notes = _notesController.text.trim();
-
     final request = UpsertCarPartRequest(
       status: _selectedStatus,
-      replacedAt: _replacedAt ?? DateTime.now(),
+      replacedAt: _replacedAt,
       mileageAtReplacement: int.tryParse(_mileageController.text.trim()),
       notes: notes.isEmpty ? null : notes,
     );
-
-    final success = await vm.upsertPart(widget.partId, request);
-
+    final ok = await vm.upsertPart(widget.partId, request);
     if (!mounted) return;
-
-    if (success) {
+    if (ok) {
       Navigator.of(context).pop();
     } else {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(vm.error?.message ?? context.t.common.error)),
-        );
-    }
-  }
-}
-
-/// Parts grouped by their system (engine, brakes, tires, ...).
-class _GroupedParts extends StatelessWidget {
-  const _GroupedParts({required this.onPartTap});
-
-  final ValueChanged<CarPart> onPartTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final vm = context.watch<CarPartViewModel>();
-    final t = context.t;
-
-    final groups = <(String, String)>[
-      ('engineParts', t.parts.engineParts),
-      ('brakeParts', t.parts.brakeParts),
-      ('suspensionParts', t.parts.suspensionParts),
-      ('tireParts', t.parts.tireParts),
-      ('bodyParts', t.parts.bodyParts),
-      ('electricalParts', t.parts.electricalParts),
-    ];
-
-    // Flattened so each group gets its own index base for the cascade.
-    final rows = <Widget>[];
-    for (final (key, label) in groups) {
-      final parts = vm.getPartsByGroup(key);
-      if (parts.isEmpty) continue;
-
-      rows
-        ..add(SectionHeader(title: label))
-        ..add(const VGap(AppSpacing.sm));
-      for (final part in parts) {
-        rows.add(
-          EntranceFadeSlide(
-            index: rows.length,
-            child: _PartListItem(part: part, onTap: () => onPartTap(part)),
-          ),
-        );
-      }
-      rows.add(const VGap(AppSpacing.md));
-    }
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: rows);
-  }
-}
-
-class _PartListItem extends StatelessWidget {
-  const _PartListItem({required this.part, required this.onTap});
-
-  final CarPart part;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = context.t;
-
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: EdgeInsets.zero,
-      onTap: onTap,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.xs,
-        ),
-        leading: StatusBadge(status: part.status),
-        title: Text(
-          getPartLabel(
-            part.partId,
-            locale: Localizations.localeOf(context).languageCode,
-          ),
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: theme.colorScheme.onSurface,
+      ShadToaster.of(context).show(
+        ShadToast.destructive(
+          description: Text(
+            localizeApiException(vm.error, Translations.of(context)),
           ),
         ),
-        subtitle: part.replacedAt != null
-            ? Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  '${t.common.updated}: ${formatDate(part.replacedAt!, locale: Localizations.localeOf(context).toString())}',
-                  style: theme.textTheme.bodySmall,
-                ),
-              )
-            : null,
-        trailing: Icon(
-          Icons.chevron_right_rounded,
-          size: 20,
-          color: theme.colorScheme.onSurfaceVariant,
+      );
+    }
+  }
+
+  Future<void> _confirmDelete() async {
+    if (widget.carId.isEmpty) return;
+    final t = Translations.of(context);
+    final confirmed = await showShadDialog<bool>(
+      context: context,
+      builder: (ctx) => ShadDialog(
+        title: Text(t.common.delete),
+        description: Text(
+          '${t.common.delete}: ${getPartLabel(widget.partId, locale: Localizations.localeOf(context).languageCode)}',
+        ),
+        actions: [
+          AppButton(
+            isOutlined: true,
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(t.common.cancel),
+          ),
+          AppButton(
+            isDestructive: true,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t.common.confirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final vm = context.read<CarPartViewModel>();
+    final ok = await vm.deletePart(widget.partId);
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    ShadToaster.of(context).show(
+      ShadToast(
+        description: Text(
+          ok ? t.common.success : localizeApiException(vm.error, t),
         ),
       ),
     );

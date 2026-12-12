@@ -1,5 +1,17 @@
 import '../../l10n/translations/strings.g.dart';
 import '../constants/app_constants.dart';
+import '../network/api_exception.dart';
+
+/// Localizes an [ApiException], falling back to a generic error message when
+/// no exception is present.
+String localizeApiException(
+  ApiException? error,
+  Translations t, {
+  String? fallback,
+}) {
+  if (error == null) return fallback ?? t.common.error;
+  return localizeApiError(error.code, t, fallback: error.message);
+}
 
 String localizeApiError(String code, Translations t, {String? fallback}) {
   switch (code) {

@@ -4,4 +4,12 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!--
+        Debug-only opt-out of the cleartext-HTTP block so `flutter run` can talk
+        to the local dev server (10.0.2.2 from the emulator, 192.168.x.x from a
+        real device). The main manifest does not set this attribute, so profile
+        and release builds inherit the secure default: plain HTTP is refused.
+    -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

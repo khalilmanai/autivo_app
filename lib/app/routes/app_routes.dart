@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../presentation/viewmodels/auth_viewmodel.dart';
@@ -33,66 +33,35 @@ const _guestOnlyPaths = <String>{
 
 const _splashPath = '/splash';
 
-/// Wraps [child] in a slide + fade page transition.
+/// Wraps [child] in the standard Cupertino page transition.
 ///
-/// Every non-tab route in the app uses this so navigation feels uniform
-/// instead of relying on per-platform defaults that differ from the app's
-/// custom theme.
+/// Every non-tab route uses the same native-style horizontal navigation.
 CustomTransitionPage<T> _slidePage<T>({
   required LocalKey? key,
   required Widget child,
-  Offset begin = const Offset(0, 0.06),
 }) {
   return CustomTransitionPage<T>(
     key: key,
     transitionDuration: const Duration(milliseconds: 320),
     reverseTransitionDuration: const Duration(milliseconds: 240),
     child: child,
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      );
-      return FadeTransition(
-        opacity: curved,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: begin,
-            end: Offset.zero,
-          ).animate(curved),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+        CupertinoPageTransition(
+          primaryRouteAnimation: animation,
+          secondaryRouteAnimation: secondaryAnimation,
+          linearTransition: false,
           child: child,
         ),
-      );
-    },
   );
 }
 
-/// Scale-in transition used for hero destinations (login, register, onboarding)
-/// so entry into the app feels like arriving rather than sliding a form in.
+/// Routes the primary sign-in and onboarding pages with the same Cupertino
+/// navigation motion as the rest of the app.
 CustomTransitionPage<T> _fadeScalePage<T>({
   required LocalKey? key,
   required Widget child,
 }) {
-  return CustomTransitionPage<T>(
-    key: key,
-    transitionDuration: const Duration(milliseconds: 380),
-    child: child,
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutBack,
-        reverseCurve: Curves.easeInCubic,
-      );
-      return FadeTransition(
-        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.94, end: 1).animate(curved),
-          child: child,
-        ),
-      );
-    },
-  );
+  return _slidePage<T>(key: key, child: child);
 }
 
 GoRouter createRouter(AuthViewModel authVM) {
@@ -176,11 +145,8 @@ GoRouter createRouter(AuthViewModel authVM) {
           ),
           GoRoute(
             path: '/garage/vin-decode',
-            pageBuilder: (context, state) => _slidePage(
-              key: state.pageKey,
-              begin: const Offset(0, 0.10),
-              child: const VinDecodeScreen(),
-            ),
+            pageBuilder: (context, state) =>
+                _slidePage(key: state.pageKey, child: const VinDecodeScreen()),
           ),
           GoRoute(
             path: '/garage/car/:id',
@@ -209,7 +175,6 @@ GoRouter createRouter(AuthViewModel authVM) {
             path: '/services/add',
             pageBuilder: (context, state) => _slidePage(
               key: state.pageKey,
-              begin: const Offset(0, 0.10),
               child: AddMaintenanceScreen(
                 carId: state.uri.queryParameters['carId'] ?? '',
               ),

@@ -3,8 +3,13 @@
     <application
         android:label="autivo"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher"
-        android:usesCleartextTraffic="true">
+        android:icon="@mipmap/ic_launcher">
+        <!--
+            No android:usesCleartextTraffic here: targetSdk >= 28 blocks plain
+            HTTP by default, and release builds must keep it blocked so tokens
+            and passwords can never travel in the clear. The debug source set
+            opts back in for the local dev server (see src/debug/AndroidManifest).
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

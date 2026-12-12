@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/endpoints/auth_endpoints.dart';
 import '../../../core/network/api_client.dart';
 import '../../models/user.dart';
@@ -26,11 +29,33 @@ class AuthApi extends BaseApi {
   Future<Result<AuthResult>> login({
     required String email,
     required String password,
-  }) => apiPost<AuthResult>(
-    AuthEndpoints.login,
-    data: {'email': email, 'password': password},
-    fromJson: (json) => AuthResult.fromJson(json as Map<String, dynamic>),
-  );
+  }) async {
+    try {
+      final result = await apiPost<AuthResult>(
+        AuthEndpoints.login,
+        data: {'email': email, 'password': password},
+        fromJson: (json) => AuthResult.fromJson(json as Map<String, dynamic>),
+      ).timeout(const Duration(seconds: 10));
+
+      // If Dio timed out inside BaseApi (e.toApiException() -> ErrorCodes.timeout),
+      // override it here so login displays "Login failed".
+      if (result.isFailure && result.error?.code == ErrorCodes.timeout) {
+        return Result.failure(
+          ApiException(
+            code:
+                'LOGIN_FAILED', // hits `default:` in localizeApiError -> uses message
+            message: 'Login failed',
+          ),
+        );
+      }
+
+      return result;
+    } on TimeoutException {
+      return Result.failure(
+        ApiException(code: 'LOGIN_FAILED', message: 'Login failed'),
+      );
+    }
+  }
 
   Future<Result<UserProfile>> getMe() => apiGet<UserProfile>(
     AuthEndpoints.me,

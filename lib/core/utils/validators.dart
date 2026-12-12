@@ -1,57 +1,84 @@
+import '../../l10n/translations/strings.g.dart';
 import 'formatters.dart';
 
 class Validators {
+  /// Replaces slang placeholders without relying on interpolation codegen.
+  static String _format(String template, Map<String, Object> values) {
+    var result = template;
+    for (final entry in values.entries) {
+      result = result.replaceAll('{${entry.key}}', '${entry.value}');
+    }
+    return result;
+  }
+
   static String? email(String? value) {
-    if (value == null || value.isEmpty) return 'Email is required';
-    if (!isValidEmail(value)) return 'Please enter a valid email address';
+    if (value == null || value.isEmpty) return t.validation.emailRequired;
+    if (!isValidEmail(value)) return t.validation.emailInvalid;
     return null;
   }
 
   static String? password(String? value) {
-    if (value == null || value.isEmpty) return 'Password is required';
-    if (value.length < 8) return 'Password must be at least 8 characters';
-    if (value.length > 128) return 'Password must be at most 128 characters';
+    if (value == null || value.isEmpty) return t.validation.passwordRequired;
+    if (value.length < 8) {
+      return _format(t.validation.passwordMinLength, {'min': 8});
+    }
+    if (value.length > 128) {
+      return _format(t.validation.passwordMaxLength, {'max': 128});
+    }
     if (!RegExp('[a-z]').hasMatch(value)) {
-      return 'Password must contain a lowercase letter';
+      return t.validation.passwordLowercase;
     }
     if (!RegExp('[A-Z]').hasMatch(value)) {
-      return 'Password must contain an uppercase letter';
+      return t.validation.passwordUppercase;
     }
     if (!RegExp('[0-9]').hasMatch(value)) {
-      return 'Password must contain a digit';
+      return t.validation.passwordDigit;
     }
     if (!RegExp('[^A-Za-z0-9]').hasMatch(value)) {
-      return 'Password must contain a special character';
+      return t.validation.passwordSpecial;
     }
     return null;
   }
 
   static String? confirmPassword(String? value, String password) {
-    if (value == null || value.isEmpty) return 'Please confirm your password';
-    if (value != password) return 'Passwords do not match';
+    if (value == null || value.isEmpty) {
+      return t.validation.confirmPasswordRequired;
+    }
+    if (value != password) return t.validation.passwordsMismatch;
     return null;
   }
 
   static String? name(String? value, {String fieldName = 'Name'}) {
-    if (value == null || value.isEmpty) return '$fieldName is required';
+    if (value == null || value.isEmpty) {
+      return _format(t.validation.fieldRequired, {'field': fieldName});
+    }
     if (value.trim().length < 2) {
-      return '$fieldName must be at least 2 characters';
+      return _format(t.validation.fieldMinLength, {
+        'field': fieldName,
+        'min': 2,
+      });
     }
     if (value.trim().length > 40) {
-      return '$fieldName must be at most 40 characters';
+      return _format(t.validation.fieldMaxLength, {
+        'field': fieldName,
+        'max': 40,
+      });
     }
     return null;
   }
 
-  static String? required(String? value, {String fieldName = 'This field'}) {
-    if (value == null || value.trim().isEmpty) return '$fieldName is required';
+  static String? required(String? value, {String fieldName = ''}) {
+    if (value == null || value.trim().isEmpty) {
+      final field = fieldName.isEmpty ? t.validation.thisField : fieldName;
+      return _format(t.validation.fieldRequired, {'field': field});
+    }
     return null;
   }
 
   static String? vin(String? value) {
     if (value == null || value.isEmpty) return null;
     if (!isValidVin(value)) {
-      return 'VIN must be 17 characters (letters and numbers, no I, O, Q)';
+      return t.validation.vinInvalid;
     }
     return null;
   }
@@ -59,24 +86,25 @@ class Validators {
   static String? mileage(String? value) {
     if (value == null || value.isEmpty) return null;
     final num = int.tryParse(value);
-    if (num == null || num < 0) return 'Mileage must be a non-negative number';
+    if (num == null || num < 0) return t.validation.mileageInvalid;
     return null;
   }
 
   static String? year(String? value) {
-    if (value == null || value.isEmpty) return 'Year is required';
+    if (value == null || value.isEmpty) return t.validation.yearRequired;
     final num = int.tryParse(value);
     if (num == null || num < 1900 || num > 2099) {
-      return 'Year must be between 1900 and 2099';
+      return _format(t.validation.yearRange, {'min': 1900, 'max': 2099});
     }
     return null;
   }
 
-  static String? positiveNumber(String? value, {String fieldName = 'Value'}) {
+  static String? positiveNumber(String? value, {String fieldName = ''}) {
     if (value == null || value.isEmpty) return null;
     final num = double.tryParse(value);
     if (num == null || num < 0) {
-      return '$fieldName must be a non-negative number';
+      final field = fieldName.isEmpty ? t.validation.value : fieldName;
+      return _format(t.validation.nonNegative, {'field': field});
     }
     return null;
   }

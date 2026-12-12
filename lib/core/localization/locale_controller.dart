@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../l10n/translations/strings.g.dart';
 import '../constants/app_constants.dart';

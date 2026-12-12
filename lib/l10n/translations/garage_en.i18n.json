@@ -28,6 +28,8 @@
   "scanOrEnterVin": "Scan or enter VIN",
   "vinDecodeSubtitle": "Enter a 17-character VIN to decode vehicle information",
   "vinScanUnavailable": "Camera scanning is not available yet. Enter the VIN manually.",
+  "vinHint": "17-digit VIN",
+  "colorNameHint": "Midnight Blue",
   "decodedResult": "Decoded Result",
   "addToGarage": "Add to Garage",
   "trim": "Trim",

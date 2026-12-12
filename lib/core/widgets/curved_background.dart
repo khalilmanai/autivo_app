@@ -1,53 +1,50 @@
-import 'dart:ui' show ImageFilter;
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
-import 'package:flutter/material.dart';
+import '../../app/theme/racing_theme.dart';
 
-/// Curved background widget with animated gradient
 class CurvedBackground extends StatelessWidget {
-  final Widget child;
-  final bool enableAnimation;
-  final Duration animationDuration;
-
   const CurvedBackground({
     required this.child,
     super.key,
+    this.height = 280,
+    this.showDecoration = true,
     this.enableAnimation = true,
-    this.animationDuration = const Duration(seconds: 20),
   });
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return AnimatedContainer(
-      duration: animationDuration,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: enableAnimation
-              ? [scheme.surface, scheme.surfaceContainerHighest, scheme.surface]
-              : [scheme.surface, scheme.surface],
-        ),
-      ),
-      child: child,
-    );
-  }
-}
-
-/// Blurred background effect
-class BlurredBackground extends StatelessWidget {
   final Widget child;
-  final double blur;
-
-  const BlurredBackground({required this.child, super.key, this.blur = 20});
+  final double height;
+  final bool showDecoration;
+  final bool enableAnimation;
 
   @override
   Widget build(BuildContext context) {
-    return ImageFiltered(
-      imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-      child: child,
+    final scheme = ShadTheme.of(context).colorScheme;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(gradient: AppGradients.surfaceWash(scheme)),
+          ),
+        ),
+        if (showDecoration)
+          Positioned(
+            top: -height * 0.35,
+            left: -40,
+            right: -40,
+            child: IgnorePointer(
+              child: Container(
+                height: height,
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    colors: [scheme.primary.withValues(alpha: 0.18), const Color(0x00000000)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        child,
+      ],
     );
   }
 }

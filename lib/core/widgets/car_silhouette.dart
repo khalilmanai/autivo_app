@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 import '../../app/theme/racing_theme.dart';
 import '../utils/formatters.dart';
 
@@ -62,7 +63,7 @@ class _CarSilhouetteState extends State<CarSilhouette> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = ShadTheme.of(context);
     final partStatuses = _getPartStatuses();
 
     return SizedBox(
@@ -92,7 +93,7 @@ class _PartPosition {
 }
 
 class _CarSilhouettePainter extends CustomPainter {
-  final ThemeData theme;
+  final ShadThemeData theme;
   final Map<String, _PartPosition> partPositions;
   final Map<String, String> partStatuses;
   final Function(String)? onPartTap;
@@ -107,12 +108,12 @@ class _CarSilhouettePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = theme.dividerColor.withValues(alpha: 0.3)
+      ..color = theme.colorScheme.border.withValues(alpha: 0.3)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
 
     final fillPaint = Paint()
-      ..color = theme.cardColor
+      ..color = theme.colorScheme.card
       ..style = PaintingStyle.fill;
 
     // Car body outline
@@ -175,7 +176,7 @@ class _CarSilhouettePainter extends CustomPainter {
 
   void _drawWheel(Canvas canvas, Size size, double cx, double cy) {
     final wheelPaint = Paint()
-      ..color = theme.colorScheme.outline
+      ..color = theme.colorScheme.border
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3;
     canvas.drawCircle(Offset(cx, cy), 18, wheelPaint);
@@ -196,7 +197,7 @@ class _CarSilhouettePainter extends CustomPainter {
       case 'damaged':
         color = StatusColors.damaged;
       default:
-        color = theme.colorScheme.onSurfaceVariant;
+        color = theme.colorScheme.mutedForeground;
     }
 
     final paint = Paint()
@@ -204,7 +205,7 @@ class _CarSilhouettePainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     final borderPaint = Paint()
-      ..color = theme.cardColor
+      ..color = theme.colorScheme.card
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
 
@@ -225,13 +226,14 @@ class PartStatusLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = ShadTheme.of(context);
+    final palette = statusColorsFor(theme.brightness);
     final statuses = [
-      ('original', StatusColors.original),
-      ('replaced', StatusColors.replaced),
-      ('serviced', StatusColors.serviced),
-      ('worn', StatusColors.worn),
-      ('damaged', StatusColors.damaged),
+      ('original', palette['original']!),
+      ('replaced', palette['replaced']!),
+      ('serviced', palette['serviced']!),
+      ('worn', palette['worn']!),
+      ('damaged', palette['damaged']!),
     ];
 
     return Wrap(
@@ -248,7 +250,7 @@ class PartStatusLegend extends StatelessWidget {
               decoration: BoxDecoration(color: s.$2, shape: BoxShape.circle),
             ),
             const SizedBox(width: 6),
-            Text(label, style: theme.textTheme.bodySmall),
+            Text(label, style: theme.textTheme.small),
           ],
         );
       }).toList(),

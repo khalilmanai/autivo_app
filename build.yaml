@@ -1,0 +1,15 @@
+# slang_build_runner reads its options from build.yaml (not slang.yaml).
+# Keep these in sync with slang.yaml so `dart run slang` and
+# `dart run build_runner build` generate the same namespaced API.
+targets:
+  $default:
+    builders:
+      slang_build_runner:
+        options:
+          base_locale: en
+          input_directory: lib/l10n/translations
+          input_file_pattern: .i18n.json
+          output_directory: lib/l10n/translations
+          output_file_name: strings.g.dart
+          flutter_integration: true
+          namespaces: true

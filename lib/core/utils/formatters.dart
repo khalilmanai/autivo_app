@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/theme/racing_theme.dart';
@@ -33,12 +33,33 @@ String formatNumber(num value, {String? locale}) {
   return format.format(value);
 }
 
-String formatMileage(int km, {String? locale, String? distanceUnit}) {
-  if (distanceUnit == 'mi') {
-    final miles = (km / 1.60934).round();
-    return '$miles mi';
+String formatMileage(
+  int km, {
+  String? locale,
+  String? distanceUnit,
+  bool compact = false,
+}) {
+  final isMiles = distanceUnit == 'mi';
+  final value = isMiles ? (km / 1.60934).round() : km;
+  final formatted = compact ? formatCompactNumber(value) : '$value';
+  return '$formatted ${isMiles ? 'mi' : 'km'}';
+}
+
+String formatCompactNumber(int value) {
+  if (value.abs() < 1000) return '$value';
+
+  String format(double scaled, String suffix) {
+    final rounded = (scaled * 10).round() / 10;
+    final text = rounded == rounded.truncateToDouble()
+        ? rounded.toInt().toString()
+        : rounded.toStringAsFixed(1);
+    return '$text$suffix';
   }
-  return '$km km';
+
+  if (value.abs() >= 1000000) {
+    return format(value / 1000000, 'M');
+  }
+  return format(value / 1000, 'k');
 }
 
 String getStatusLabel(String status, {String? locale}) {
@@ -81,6 +102,31 @@ String getFuelTypeLabel(String fuelType, {String? locale}) {
     return frLabels[fuelType] ?? fuelType;
   }
   return labels[fuelType] ?? fuelType;
+}
+
+String getTransmissionLabel(String transmission, {String? locale}) {
+  const enLabels = {
+    'manual': 'Manual',
+    'automatic': 'Automatic',
+    'cvt': 'CVT',
+    'dct': 'DCT',
+  };
+  const frLabels = {
+    'manual': 'Manuelle',
+    'automatic': 'Automatique',
+    'cvt': 'CVT',
+    'dct': 'DCT',
+  };
+  const arLabels = {
+    'manual': 'يدوي',
+    'automatic': 'أوتوماتيكي',
+    'cvt': 'CVT',
+    'dct': 'DCT',
+  };
+  final labels = locale == 'ar'
+      ? arLabels
+      : (locale == 'fr' ? frLabels : enLabels);
+  return labels[transmission] ?? transmission.capitalize();
 }
 
 String getPartStatusLabel(String status, {String? locale}) {

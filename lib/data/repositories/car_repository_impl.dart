@@ -1,3 +1,5 @@
+import 'package:image_picker/image_picker.dart';
+
 import '../../core/network/api_client.dart';
 import '../../domain/repositories/car_repository.dart';
 import '../datasources/remote/car_api.dart';
@@ -28,4 +30,11 @@ class CarRepository implements ICarRepository {
 
   @override
   Future<Result<VinDecodeResult>> decodeVin(String vin) => _api.decodeVin(vin);
+
+  @override
+  Future<Result<Car>> uploadImage(String carId, XFile file) =>
+      _api.uploadImage(carId, file);
+
+  @override
+  Future<Result<Car>> deleteImage(String carId) => _api.deleteImage(carId);
 }

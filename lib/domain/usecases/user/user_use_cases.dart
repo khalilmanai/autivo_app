@@ -1,3 +1,5 @@
+import 'package:image_picker/image_picker.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../data/models/user.dart';
 import '../../repositories/user_repository.dart';
@@ -85,4 +87,22 @@ class ChangePasswordParams {
     required this.currentPassword,
     required this.newPassword,
   });
+}
+
+class UploadAvatarUseCase extends UseCase<UserProfile, XFile> {
+  final IUserRepository _repository;
+
+  UploadAvatarUseCase(this._repository);
+
+  @override
+  Future<Result<UserProfile>> call(XFile file) => _repository.uploadAvatar(file);
+}
+
+class DeleteAvatarUseCase extends UseCase<UserProfile, void> {
+  final IUserRepository _repository;
+
+  DeleteAvatarUseCase(this._repository);
+
+  @override
+  Future<Result<UserProfile>> call(void _) => _repository.deleteAvatar();
 }

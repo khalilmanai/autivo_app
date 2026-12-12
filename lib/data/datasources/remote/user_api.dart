@@ -1,6 +1,10 @@
+import 'package:dio/dio.dart';
+import 'package:image_picker/image_picker.dart';
+
 import '../../../core/constants/endpoints/user_endpoints.dart';
 import '../../../core/network/api_client.dart';
 import '../../models/user.dart';
+import 'delete_with_data.dart';
 
 class UserApi extends BaseApi {
   UserApi(super.dio);
@@ -47,5 +51,27 @@ class UserApi extends BaseApi {
     UserEndpoints.changePassword,
     data: {'currentPassword': currentPassword, 'newPassword': newPassword},
     fromJson: (_) {},
+  );
+
+  Future<Result<UserProfile>> uploadAvatar(XFile file) async {
+    final formData = FormData.fromMap({
+      'avatar': MultipartFile.fromBytes(
+        await file.readAsBytes(),
+        filename: file.name,
+      ),
+    });
+    return apiPost<UserProfile>(
+      UserEndpoints.avatar,
+      data: formData,
+      fromJson: (json) => UserProfile.fromJson(json as Map<String, dynamic>),
+      dataKey: 'user',
+    );
+  }
+
+  Future<Result<UserProfile>> deleteAvatar() => apiDeleteWithData<UserProfile>(
+    dio,
+    UserEndpoints.avatar,
+    fromJson: (json) => UserProfile.fromJson(json as Map<String, dynamic>),
+    dataKey: 'user',
   );
 }

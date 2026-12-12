@@ -46,5 +46,11 @@
   "appDescription": "إدارة ذكية للمركبات وتتبع الصيانة",
   "welcome": "مرحباً بكم في أوتوفو",
   "welcomeSubtitle": "رفيقك الذكي للمركبات",
+  "onboardingGarageTitle": "سيارتك، كل شيء في مكان واحد",
+  "onboardingGarageSubtitle": "احتفظ بمعلومات مركبتك منظمة وسهلة الوصول.",
+  "onboardingMaintenanceTitle": "استبق مواعيد الصيانة",
+  "onboardingMaintenanceSubtitle": "تابع سجلات الصيانة واعرف ما يحتاج إلى اهتمامك.",
+  "onboardingHealthTitle": "رؤية أوضح لحالة سيارتك",
+  "onboardingHealthSubtitle": "تابع حالة مركبتك وانطلق في كل رحلة بثقة أكبر.",
   "getStarted": "ابدأ الآن"
 }

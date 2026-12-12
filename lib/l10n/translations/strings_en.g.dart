@@ -49,6 +49,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$parts$en parts = Translations$parts$en._(_root);
 	late final Translations$profile$en profile = Translations$profile$en._(_root);
 	late final Translations$services$en services = Translations$services$en._(_root);
+	late final Translations$validation$en validation = Translations$validation$en._(_root);
 }
 
 // Path: auth
@@ -308,6 +309,27 @@ class Translations$common$en {
 	/// en: 'Status'
 	String get status => 'Status';
 
+	/// en: 'Health'
+	String get health => 'Health';
+
+	/// en: 'Specs'
+	String get specs => 'Specs';
+
+	/// en: 'Due soon'
+	String get dueSoon => 'Due soon';
+
+	/// en: 'Upload photo'
+	String get uploadPhoto => 'Upload photo';
+
+	/// en: 'Remove photo'
+	String get removePhoto => 'Remove photo';
+
+	/// en: 'Connected'
+	String get connected => 'Connected';
+
+	/// en: 'Offline'
+	String get offline => 'Offline';
+
 	/// en: 'Active'
 	String get active => 'Active';
 
@@ -385,6 +407,39 @@ class Translations$common$en {
 
 	/// en: 'Updated'
 	String get updated => 'Updated';
+
+	/// en: 'Basic Information'
+	String get basicInformation => 'Basic Information';
+
+	/// en: 'Technical Details'
+	String get technicalDetails => 'Technical Details';
+
+	/// en: 'VIN & Registration'
+	String get vinRegistration => 'VIN & Registration';
+
+	/// en: 'System Metadata'
+	String get systemMetadata => 'System Metadata';
+
+	/// en: 'Method'
+	String get method => 'Method';
+
+	/// en: 'Created'
+	String get created => 'Created';
+
+	/// en: 'Last updated'
+	String get lastUpdated => 'Last updated';
+
+	/// en: 'Color Code'
+	String get colorCode => 'Color Code';
+
+	/// en: 'Add vehicle photo'
+	String get addVehiclePhoto => 'Add vehicle photo';
+
+	/// en: 'Delete {name}? This action cannot be undone.'
+	String get deleteCarConfirm => 'Delete {name}? This action cannot be undone.';
+
+	/// en: 'N/A'
+	String get notAvailable => 'N/A';
 }
 
 // Path: errors
@@ -550,6 +605,12 @@ class Translations$garage$en {
 
 	/// en: 'Camera scanning is not available yet. Enter the VIN manually.'
 	String get vinScanUnavailable => 'Camera scanning is not available yet. Enter the VIN manually.';
+
+	/// en: '17-digit VIN'
+	String get vinHint => '17-digit VIN';
+
+	/// en: 'Midnight Blue'
+	String get colorNameHint => 'Midnight Blue';
 
 	/// en: 'Decoded Result'
 	String get decodedResult => 'Decoded Result';
@@ -809,6 +870,24 @@ class Translations$profile$en {
 	/// en: 'Your smart vehicle companion'
 	String get welcomeSubtitle => 'Your smart vehicle companion';
 
+	/// en: 'Your car, all in one place'
+	String get onboardingGarageTitle => 'Your car, all in one place';
+
+	/// en: 'Keep your vehicle details organized and easy to find.'
+	String get onboardingGarageSubtitle => 'Keep your vehicle details organized and easy to find.';
+
+	/// en: 'Stay ahead of maintenance'
+	String get onboardingMaintenanceTitle => 'Stay ahead of maintenance';
+
+	/// en: 'Track service records and know what needs attention next.'
+	String get onboardingMaintenanceSubtitle => 'Track service records and know what needs attention next.';
+
+	/// en: 'A clearer view of your car'
+	String get onboardingHealthTitle => 'A clearer view of your car';
+
+	/// en: 'See your vehicle's health and make every drive more confident.'
+	String get onboardingHealthSubtitle => 'See your vehicle\'s health and make every drive more confident.';
+
 	/// en: 'Get Started'
 	String get getStarted => 'Get Started';
 }
@@ -868,6 +947,78 @@ class Translations$services$en {
 
 	/// en: 'km left'
 	String get kmLeft => 'km left';
+}
+
+// Path: validation
+class Translations$validation$en {
+	Translations$validation$en._(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Email is required'
+	String get emailRequired => 'Email is required';
+
+	/// en: 'Please enter a valid email address'
+	String get emailInvalid => 'Please enter a valid email address';
+
+	/// en: 'Password is required'
+	String get passwordRequired => 'Password is required';
+
+	/// en: 'Password must be at least {min} characters'
+	String get passwordMinLength => 'Password must be at least {min} characters';
+
+	/// en: 'Password must be at most {max} characters'
+	String get passwordMaxLength => 'Password must be at most {max} characters';
+
+	/// en: 'Password must contain a lowercase letter'
+	String get passwordLowercase => 'Password must contain a lowercase letter';
+
+	/// en: 'Password must contain an uppercase letter'
+	String get passwordUppercase => 'Password must contain an uppercase letter';
+
+	/// en: 'Password must contain a digit'
+	String get passwordDigit => 'Password must contain a digit';
+
+	/// en: 'Password must contain a special character'
+	String get passwordSpecial => 'Password must contain a special character';
+
+	/// en: 'Please confirm your password'
+	String get confirmPasswordRequired => 'Please confirm your password';
+
+	/// en: 'Passwords do not match'
+	String get passwordsMismatch => 'Passwords do not match';
+
+	/// en: '{field} is required'
+	String get fieldRequired => '{field} is required';
+
+	/// en: '{field} must be at least {min} characters'
+	String get fieldMinLength => '{field} must be at least {min} characters';
+
+	/// en: '{field} must be at most {max} characters'
+	String get fieldMaxLength => '{field} must be at most {max} characters';
+
+	/// en: 'VIN must be 17 characters (letters and numbers, no I, O, Q)'
+	String get vinInvalid => 'VIN must be 17 characters (letters and numbers, no I, O, Q)';
+
+	/// en: 'Mileage must be a non-negative number'
+	String get mileageInvalid => 'Mileage must be a non-negative number';
+
+	/// en: 'Year is required'
+	String get yearRequired => 'Year is required';
+
+	/// en: 'Year must be between {min} and {max}'
+	String get yearRange => 'Year must be between {min} and {max}';
+
+	/// en: '{field} must be a non-negative number'
+	String get nonNegative => '{field} must be a non-negative number';
+
+	/// en: 'This field'
+	String get thisField => 'This field';
+
+	/// en: 'Value'
+	String get value => 'Value';
 }
 
 /// The flat map containing all translations for locale <en>.
@@ -955,6 +1106,13 @@ extension on Translations {
 			'common.update' => 'Update',
 			'common.create' => 'Create',
 			'common.status' => 'Status',
+			'common.health' => 'Health',
+			'common.specs' => 'Specs',
+			'common.dueSoon' => 'Due soon',
+			'common.uploadPhoto' => 'Upload photo',
+			'common.removePhoto' => 'Remove photo',
+			'common.connected' => 'Connected',
+			'common.offline' => 'Offline',
 			'common.active' => 'Active',
 			'common.maintenance' => 'Maintenance Due',
 			'common.inactive' => 'Inactive',
@@ -981,6 +1139,17 @@ extension on Translations {
 			'common.invalidNumber' => 'Enter a valid number',
 			'common.mustBePositive' => 'Must be greater than zero',
 			'common.updated' => 'Updated',
+			'common.basicInformation' => 'Basic Information',
+			'common.technicalDetails' => 'Technical Details',
+			'common.vinRegistration' => 'VIN & Registration',
+			'common.systemMetadata' => 'System Metadata',
+			'common.method' => 'Method',
+			'common.created' => 'Created',
+			'common.lastUpdated' => 'Last updated',
+			'common.colorCode' => 'Color Code',
+			'common.addVehiclePhoto' => 'Add vehicle photo',
+			'common.deleteCarConfirm' => 'Delete {name}? This action cannot be undone.',
+			'common.notAvailable' => 'N/A',
 			'errors.invalidCredentials' => 'Invalid credentials',
 			'errors.emailAlreadyExists' => 'An account with this email already exists',
 			'errors.userNotFound' => 'User not found',
@@ -1030,6 +1199,8 @@ extension on Translations {
 			'garage.scanOrEnterVin' => 'Scan or enter VIN',
 			'garage.vinDecodeSubtitle' => 'Enter a 17-character VIN to decode vehicle information',
 			'garage.vinScanUnavailable' => 'Camera scanning is not available yet. Enter the VIN manually.',
+			'garage.vinHint' => '17-digit VIN',
+			'garage.colorNameHint' => 'Midnight Blue',
 			'garage.decodedResult' => 'Decoded Result',
 			'garage.addToGarage' => 'Add to Garage',
 			'garage.trim' => 'Trim',
@@ -1110,6 +1281,12 @@ extension on Translations {
 			'profile.appDescription' => 'Smart vehicle management and maintenance tracking',
 			'profile.welcome' => 'Welcome to Autivo',
 			'profile.welcomeSubtitle' => 'Your smart vehicle companion',
+			'profile.onboardingGarageTitle' => 'Your car, all in one place',
+			'profile.onboardingGarageSubtitle' => 'Keep your vehicle details organized and easy to find.',
+			'profile.onboardingMaintenanceTitle' => 'Stay ahead of maintenance',
+			'profile.onboardingMaintenanceSubtitle' => 'Track service records and know what needs attention next.',
+			'profile.onboardingHealthTitle' => 'A clearer view of your car',
+			'profile.onboardingHealthSubtitle' => 'See your vehicle\'s health and make every drive more confident.',
 			'profile.getStarted' => 'Get Started',
 			'services.services' => 'Services',
 			'services.maintenanceRecords' => 'Maintenance Records',
@@ -1127,6 +1304,27 @@ extension on Translations {
 			'services.allCaughtUp' => 'All caught up!',
 			'services.noUpcomingMaintenance' => 'No upcoming maintenance scheduled for this vehicle.',
 			'services.kmLeft' => 'km left',
+			'validation.emailRequired' => 'Email is required',
+			'validation.emailInvalid' => 'Please enter a valid email address',
+			'validation.passwordRequired' => 'Password is required',
+			'validation.passwordMinLength' => 'Password must be at least {min} characters',
+			'validation.passwordMaxLength' => 'Password must be at most {max} characters',
+			'validation.passwordLowercase' => 'Password must contain a lowercase letter',
+			'validation.passwordUppercase' => 'Password must contain an uppercase letter',
+			'validation.passwordDigit' => 'Password must contain a digit',
+			'validation.passwordSpecial' => 'Password must contain a special character',
+			'validation.confirmPasswordRequired' => 'Please confirm your password',
+			'validation.passwordsMismatch' => 'Passwords do not match',
+			'validation.fieldRequired' => '{field} is required',
+			'validation.fieldMinLength' => '{field} must be at least {min} characters',
+			'validation.fieldMaxLength' => '{field} must be at most {max} characters',
+			'validation.vinInvalid' => 'VIN must be 17 characters (letters and numbers, no I, O, Q)',
+			'validation.mileageInvalid' => 'Mileage must be a non-negative number',
+			'validation.yearRequired' => 'Year is required',
+			'validation.yearRange' => 'Year must be between {min} and {max}',
+			'validation.nonNegative' => '{field} must be a non-negative number',
+			'validation.thisField' => 'This field',
+			'validation.value' => 'Value',
 			_ => null,
 		};
 	}

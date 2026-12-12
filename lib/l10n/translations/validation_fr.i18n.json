@@ -1,0 +1,23 @@
+{
+  "emailRequired": "L'email est obligatoire",
+  "emailInvalid": "Veuillez saisir une adresse email valide",
+  "passwordRequired": "Le mot de passe est obligatoire",
+  "passwordMinLength": "Le mot de passe doit contenir au moins {min} caractères",
+  "passwordMaxLength": "Le mot de passe doit contenir au maximum {max} caractères",
+  "passwordLowercase": "Le mot de passe doit contenir une lettre minuscule",
+  "passwordUppercase": "Le mot de passe doit contenir une lettre majuscule",
+  "passwordDigit": "Le mot de passe doit contenir un chiffre",
+  "passwordSpecial": "Le mot de passe doit contenir un caractère spécial",
+  "confirmPasswordRequired": "Veuillez confirmer votre mot de passe",
+  "passwordsMismatch": "Les mots de passe ne correspondent pas",
+  "fieldRequired": "{field} est obligatoire",
+  "fieldMinLength": "{field} doit contenir au moins {min} caractères",
+  "fieldMaxLength": "{field} doit contenir au maximum {max} caractères",
+  "vinInvalid": "Le VIN doit comporter 17 caractères (lettres et chiffres, sans I, O, Q)",
+  "mileageInvalid": "Le kilométrage doit être un nombre positif ou nul",
+  "yearRequired": "L'année est obligatoire",
+  "yearRange": "L'année doit être comprise entre {min} et {max}",
+  "nonNegative": "{field} doit être un nombre positif ou nul",
+  "thisField": "Ce champ",
+  "value": "Valeur"
+}

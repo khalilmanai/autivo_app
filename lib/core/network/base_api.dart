@@ -34,12 +34,22 @@ abstract class BaseApi {
     return Result.success(fromJson(_payloadOf(raw, dataKey)));
   }
 
-  Result<T> _malformed<T>() => Result.failure(
-    ApiException(
-      code: ErrorCodes.malformedJson,
-      message: 'Unable to parse server response',
-    ),
-  );
+  Result<T> _malformed<T>(Object e) {
+    if (e is FormatException || e is TypeError) {
+      return Result.failure(
+        ApiException(
+          code: ErrorCodes.malformedJson,
+          message: 'Unable to parse server response',
+        ),
+      );
+    }
+    return Result.failure(
+      ApiException(
+        code: ErrorCodes.unknownError,
+        message: 'An unexpected error occurred',
+      ),
+    );
+  }
 
   Future<Result<T>> apiGet<T>(
     String path, {
@@ -60,7 +70,7 @@ abstract class BaseApi {
       }
       return Result.failure(e.toApiException());
     } catch (e) {
-      return _malformed();
+      return _malformed(e);
     }
   }
 
@@ -81,7 +91,7 @@ abstract class BaseApi {
     } on DioException catch (e) {
       return Result.failure(e.toApiException());
     } catch (e) {
-      return _malformed();
+      return _malformed(e);
     }
   }
 
@@ -102,7 +112,7 @@ abstract class BaseApi {
     } on DioException catch (e) {
       return Result.failure(e.toApiException());
     } catch (e) {
-      return _malformed();
+      return _malformed(e);
     }
   }
 
@@ -123,7 +133,7 @@ abstract class BaseApi {
     } on DioException catch (e) {
       return Result.failure(e.toApiException());
     } catch (e) {
-      return _malformed();
+      return _malformed(e);
     }
   }
 

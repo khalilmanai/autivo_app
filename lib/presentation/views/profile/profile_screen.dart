@@ -1,477 +1,541 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show TextInputAction;
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../app/theme/index.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/api_error_localizer.dart';
+import '../../../core/utils/formatters.dart' show StringExtensions;
+import '../../../core/utils/validators.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_refresh.dart';
+import '../../../core/widgets/app_scaffold.dart';
+import '../../../core/widgets/app_spacing.dart';
+import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/loading_states.dart';
+import '../../../data/models/user.dart' show UserProfile;
+import '../../../l10n/translations/strings.g.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/user_viewmodel.dart';
-import '../common_view.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
-
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  final _profileFormKey = GlobalKey<FormState>();
+  final _firstNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<UserViewModel>().loadProfile();
-    });
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => context.read<UserViewModel>().loadProfile(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = context.t;
+    final t = Translations.of(context);
     final userVM = context.watch<UserViewModel>();
+    final scheme = ShadTheme.of(context).colorScheme;
+    final tt = ShadTheme.of(context).textTheme;
 
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: Text(t.profile.profile),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => context.push('/profile/settings'),
+    return AppScaffold(
+      title: t.profile.profile,
+      actions: [
+        AppButton(
+          isText: true,
+          width: 40,
+          height: 40,
+          onPressed: () => context.push('/profile/settings'),
+          child: const HugeIcon(
+            icon: HugeIcons.strokeRoundedSettings02,
+            size: 20,
           ),
-        ],
-      ),
-      body: userVM.isLoading
+        ),
+      ],
+      body: userVM.isLoading && userVM.user == null
           ? const Center(child: AppLoader())
           : userVM.user == null
-          ? EmptyState(title: 'No profile data', icon: Icons.person_off_rounded)
-          : RefreshIndicator(
+          ? EmptyState(
+              title: t.common.couldNotLoadRecord,
+              icon: LucideIcons.userX,
+              action: AppButton(
+                onPressed: () => userVM.loadProfile(),
+                label: t.common.retry,
+              ),
+            )
+          : AppRefresh(
               onRefresh: () => userVM.loadProfile(),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 24,
-                ),
-                child: Column(
-                  children: [
-                    EntranceFadeSlide(
-                      child: _buildProfileHeader(context, userVM.user!),
-                    ),
-                    const Gap(32),
-                    EntranceFadeSlide(
-                      index: 1,
-                      child: _buildSectionTitle(context, 'Account Settings'),
-                    ),
-                    const Gap(12),
-                    EntranceFadeSlide(
-                      index: 2,
-                      child: _buildMenuItems(context),
-                    ),
-                    const Gap(32),
-                    EntranceFadeSlide(
-                      index: 3,
-                      child: _buildSectionTitle(context, 'Support'),
-                    ),
-                    const Gap(12),
-                    EntranceFadeSlide(
-                      index: 4,
-                      child: _buildSupportItems(context),
-                    ),
-                    const Gap(32),
-                    EntranceFadeSlide(
-                      index: 5,
-                      child: AppCard(
-                        padding: EdgeInsets.zero,
-                        color: theme.colorScheme.error.withValues(alpha: 0.05),
-                        border: BorderSide(
-                          color: theme.colorScheme.error.withValues(alpha: 0.1),
+              child: ListView(
+                padding: const EdgeInsets.all(AppSpacing.gutter),
+                children: [
+                  _header(context, userVM.user!, scheme, tt, t)
+                      .animate()
+                      .fadeIn(duration: 260.ms)
+                      .slideY(begin: .04, end: 0),
+                  const VGap(AppSpacing.xl),
+                  Text(
+                    t.profile.settings,
+                    style: tt.large.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const VGap(AppSpacing.sm),
+                  AppCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        _menu(
+                          context,
+                          HugeIcons.strokeRoundedUserEdit01,
+                          t.profile.profile,
+                          '${userVM.user!.firstName} ${userVM.user!.lastName}'
+                              .trim(),
+                          _showEditProfileSheet,
                         ),
-                        child: _MenuItem(
-                          icon: Icons.logout_rounded,
-                          title: t.profile.logout,
-                          subtitle: 'Sign out of your account',
-                          onTap: () => _confirmLogout(context),
-                          isDestructive: true,
+                        const ShadSeparator.horizontal(),
+                        _menu(
+                          context,
+                          HugeIcons.strokeRoundedSettings02,
+                          t.profile.settings,
+                          t.profile.preferences,
+                          () => context.push('/profile/settings'),
                         ),
-                      ),
+                        const ShadSeparator.horizontal(),
+                        _menu(
+                          context,
+                          HugeIcons.strokeRoundedSecurityCheck,
+                          t.profile.security,
+                          t.profile.changePassword,
+                          () => context.push('/profile/security'),
+                        ),
+                      ],
                     ),
-                    const Gap(40),
-                  ],
-                ),
+                  ).animate(delay: 60.ms).fadeIn().slideY(begin: .04, end: 0),
+                  const VGap(AppSpacing.xl),
+                  Text(
+                    t.profile.contactSupport,
+                    style: tt.large.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const VGap(AppSpacing.sm),
+                  AppCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        _menu(
+                          context,
+                          HugeIcons.strokeRoundedHelpCircle,
+                          t.profile.contactSupport,
+                          kSupportEmail,
+                          _contactSupport,
+                        ),
+                        const ShadSeparator.horizontal(),
+                        _menu(
+                          context,
+                          HugeIcons.strokeRoundedInformationCircle,
+                          t.profile.about,
+                          t.profile.version,
+                          () => _showAboutDialog(context),
+                        ),
+                      ],
+                    ),
+                  ).animate(delay: 100.ms).fadeIn(),
+                  const VGap(AppSpacing.xl),
+                  AppDestructiveButton(
+                    label: t.profile.logout,
+                    onPressed: () => _confirmLogout(context),
+                  ).animate(delay: 140.ms).fadeIn(),
+                  const VGap(AppSpacing.xl),
+                ],
               ),
             ),
     );
   }
 
-  Widget _buildSectionTitle(BuildContext context, String title) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 4),
-        child: Text(
-          title,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: Theme.of(context).colorScheme.primary,
-            letterSpacing: 0.5,
+  Widget _header(
+    BuildContext context,
+    UserProfile user,
+    ShadColorScheme scheme,
+    ShadTextTheme tt,
+    Translations t,
+  ) {
+    return HeroCard(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Column(
+        children: [
+          GestureDetector(
+            onTap: _showAvatarSheet,
+            child: Stack(
+              alignment: Alignment.bottomRight,
+              children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: scheme.muted,
+                    border: Border.all(color: scheme.border),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: user.avatar != null && user.avatar!.isNotEmpty
+                      ? Image.network(
+                          user.avatar!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Center(
+                            child: Text(_initials(user.fullName), style: tt.h3),
+                          ),
+                        )
+                      : Center(
+                          child: Text(_initials(user.fullName), style: tt.h3),
+                        ),
+                ),
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: scheme.background, width: 2),
+                  ),
+                  child: Center(
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedCamera01,
+                      size: 14,
+                      color: scheme.primaryForeground,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          const VGap(AppSpacing.md),
+          Text(
+            user.fullName,
+            style: tt.h3.copyWith(fontWeight: FontWeight.w800),
+            textAlign: TextAlign.center,
+          ),
+          const VGap(4),
+          Text(user.email, style: tt.muted, textAlign: TextAlign.center),
+          const VGap(AppSpacing.sm),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              AppBadge(outline: true, label: user.authProvider.capitalize()),
+              if (user.isEmailVerified) AppBadge(label: t.common.active),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildProfileHeader(BuildContext context, dynamic user) {
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        Stack(
-          alignment: Alignment.bottomRight,
+  Widget _menu(
+    BuildContext context,
+    dynamic icon,
+    String title,
+    String subtitle,
+    VoidCallback onTap,
+  ) {
+    final scheme = ShadTheme.of(context).colorScheme;
+    final tt = ShadTheme.of(context).textTheme;
+    return AppButton(
+      isText: true,
+      onPressed: onTap,
+      width: double.infinity,
+      height: 72,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(4),
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    theme.colorScheme.primary.withValues(alpha: 0.15),
-                    theme.colorScheme.secondary.withValues(alpha: 0.05),
-                  ],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.2),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
+                color: scheme.primary.withValues(alpha: .1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Center(
+                child: HugeIcon(icon: icon, size: 20, color: scheme.primary),
+              ),
+            ),
+            const HGap(AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    title,
+                    style: tt.small.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    subtitle,
+                    style: tt.muted.copyWith(fontSize: 12),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
-              child: CircleAvatar(
-                radius: 54,
-                backgroundColor: theme.colorScheme.surface,
-                backgroundImage: user.avatar != null && user.avatar!.isNotEmpty
-                    ? NetworkImage(user.avatar!)
-                    : null,
-                child: user.avatar == null || user.avatar!.isEmpty
-                    ? Text(
-                        user.fullName.isNotEmpty
-                            ? user.fullName[0].toUpperCase()
-                            : '?',
-                        style: theme.textTheme.displayMedium?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      )
-                    : null,
-              ),
             ),
-            GestureDetector(
-              onTap: _pickAvatar,
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: theme.scaffoldBackgroundColor,
-                    width: 3,
-                  ),
-                ),
-                child: const Icon(
-                  Icons.camera_alt_rounded,
-                  size: 16,
-                  color: Colors.white,
-                ),
-              ),
+            HugeIcon(
+              icon: HugeIcons.strokeRoundedArrowRight01,
+              size: 16,
+              color: scheme.mutedForeground,
             ),
           ],
         ),
-        const Gap(20),
-        Text(
-          user.fullName,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w900,
-            letterSpacing: -0.5,
+      ),
+    );
+  }
+
+  String _initials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    return parts.take(2).map((e) => e[0].toUpperCase()).join();
+  }
+
+  Future<void> _pickAvatar() async {
+    final image = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (image == null || !mounted) return;
+    final userVM = context.read<UserViewModel>();
+    final ok = await userVM.uploadAvatar(image);
+    if (!mounted) return;
+    _toast(ok ? Translations.of(context).common.updated : _err(userVM));
+  }
+
+  Future<void> _removeAvatar() async {
+    final userVM = context.read<UserViewModel>();
+    final ok = await userVM.deleteAvatar();
+    if (!mounted) return;
+    _toast(ok ? Translations.of(context).common.updated : _err(userVM));
+  }
+
+  String _err(UserViewModel vm) {
+    final e = vm.error;
+    return e == null
+        ? Translations.of(context).common.error
+        : localizeApiError(
+            e.code,
+            Translations.of(context),
+            fallback: Translations.of(context).errors.unknownError,
+          );
+  }
+
+  void _toast(String msg) {
+    if (mounted) {
+      ShadToaster.of(context).show(ShadToast(description: Text(msg)));
+    }
+  }
+
+  Future<void> _contactSupport() async {
+    final uri = Uri(scheme: 'mailto', path: kSupportEmail);
+    try {
+      final launched = await launchUrl(uri);
+      if (!launched && mounted) {
+        _toast(Translations.of(context).common.error);
+      }
+    } catch (_) {
+      if (mounted) _toast(Translations.of(context).common.error);
+    }
+  }
+
+  void _showAvatarSheet() {
+    final t = Translations.of(context);
+    final user = context.read<UserViewModel>().user;
+    showShadSheet<void>(
+      context: context,
+      side: ShadSheetSide.bottom,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(t.profile.avatar, style: ShadTheme.of(ctx).textTheme.h4),
+              const VGap(AppSpacing.md),
+              AppPrimaryButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _pickAvatar();
+                },
+                label: t.common.uploadPhoto,
+              ),
+              if (user?.avatar != null && user!.avatar!.isNotEmpty) ...[
+                const VGap(AppSpacing.sm),
+                AppButton(
+                  isOutlined: true,
+                  isDestructive: true,
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _removeAvatar();
+                  },
+                  label: t.common.removePhoto,
+                ),
+              ],
+            ],
           ),
         ),
-        const Gap(4),
-        Text(
-          user.email,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const Gap(16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            StatusBadge(status: user.authProvider),
-            if (user.isEmailVerified) ...[
-              const Gap(8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: StatusColors.active.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: StatusColors.active.withValues(alpha: 0.2),
-                  ),
-                ),
-                child: Row(
+      ),
+    );
+  }
+
+  void _showEditProfileSheet() {
+    final t = Translations.of(context);
+    final user = context.read<UserViewModel>().user;
+    if (user == null) return;
+    _firstNameController.text = user.firstName;
+    _lastNameController.text = user.lastName;
+    context.read<UserViewModel>().clearError();
+    showShadSheet<void>(
+      context: context,
+      side: ShadSheetSide.bottom,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final vm = ctx.watch<UserViewModel>();
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                MediaQuery.viewInsetsOf(ctx).bottom + AppSpacing.lg,
+              ),
+              child: Form(
+                key: _profileFormKey,
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(
-                      Icons.verified_rounded,
-                      size: 14,
-                      color: StatusColors.active,
+                    Text(t.common.edit, style: ShadTheme.of(ctx).textTheme.h4),
+                    const VGap(AppSpacing.md),
+                    AppTextField(
+                      controller: _firstNameController,
+                      label: t.auth.firstName,
+                      textInputAction: TextInputAction.next,
+                      validator: (v) =>
+                          Validators.required(v, fieldName: t.auth.firstName),
                     ),
-                    const Gap(6),
-                    Text(
-                      'Verified',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: StatusColors.active,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    const VGap(AppSpacing.md),
+                    AppTextField(
+                      controller: _lastNameController,
+                      label: t.auth.lastName,
+                      textInputAction: TextInputAction.done,
+                      validator: (v) =>
+                          Validators.required(v, fieldName: t.auth.lastName),
+                    ),
+                    const VGap(AppSpacing.lg),
+                    AppPrimaryButton(
+                      label: t.common.save,
+                      isLoading: vm.isLoading,
+                      onPressed: () async {
+                        if (!_profileFormKey.currentState!.validate()) return;
+                        final ok = await context
+                            .read<UserViewModel>()
+                            .updateProfile(
+                              firstName: _firstNameController.text.trim(),
+                              lastName: _lastNameController.text.trim(),
+                            );
+                        if (!ctx.mounted) return;
+                        if (ok) {
+                          Navigator.pop(ctx);
+                          _toast(t.common.updated);
+                        } else {
+                          if (mounted) {
+                            _toast(_err(context.read<UserViewModel>()));
+                          }
+                        }
+                      },
                     ),
                   ],
                 ),
               ),
-            ],
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMenuItems(BuildContext context) {
-    final t = context.t;
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          _MenuItem(
-            icon: Icons.person_outline_rounded,
-            title: 'Personal Info',
-            subtitle: 'Name, email, and avatar',
-            onTap: () {},
-          ),
-          const Divider(height: 1, indent: 64),
-          _MenuItem(
-            icon: Icons.settings_outlined,
-            title: t.profile.settings,
-            subtitle: 'Language, units, and appearance',
-            onTap: () => context.push('/profile/settings'),
-          ),
-          const Divider(height: 1, indent: 64),
-          _MenuItem(
-            icon: Icons.security_rounded,
-            title: t.profile.security,
-            subtitle: 'Password and account access',
-            onTap: () => context.push('/profile/security'),
-          ),
-        ],
+            ),
+          );
+        },
       ),
     );
-  }
-
-  Widget _buildSupportItems(BuildContext context) {
-    final t = context.t;
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          _MenuItem(
-            icon: Icons.help_outline_rounded,
-            title: 'Help Center',
-            subtitle: 'FAQ and customer support',
-            onTap: () {},
-          ),
-          const Divider(height: 1, indent: 64),
-          _MenuItem(
-            icon: Icons.info_outline_rounded,
-            title: t.profile.about,
-            subtitle: 'Version and legal info',
-            onTap: () => _showAboutDialog(context),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _pickAvatar() async {
-    final image = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (image != null) {
-      // TODO: Upload avatar
-    }
   }
 
   void _showAboutDialog(BuildContext context) {
-    final theme = Theme.of(context);
-    AppBottomSheet.show(
+    final t = Translations.of(context);
+    showShadDialog<void>(
       context: context,
-      title: const Text('Autivo'),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Version 1.0.0',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const Gap(8),
-            Text(
-              'Autivo is your smart vehicle management and maintenance tracking companion. Keep your car in top shape with ease.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                height: 1.5,
-              ),
-            ),
-            const Gap(24),
-            Text(
-              'Technical Info',
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const Gap(8),
-            _DetailRowSmall(label: 'Environment', value: 'Production'),
-            _DetailRowSmall(label: 'Server Status', value: 'Connected'),
-          ],
+      builder: (ctx) => ShadDialog(
+        title: Text(t.common.appTitle),
+        description: Text(t.profile.appDescription),
+        actions: [
+          AppButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(t.common.close),
+          ),
+        ],
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${t.profile.version}: $kAppVersion'),
+              const VGap(4),
+              Text('${t.common.status}: ${t.common.connected}'),
+            ],
+          ),
         ),
       ),
     );
   }
 
   void _confirmLogout(BuildContext context) {
-    final t = context.t;
-    // The dialog's builder shadows `context` with the route that is about to
-    // be popped, so hold on to the page's context for the post-await guard.
+    final t = Translations.of(context);
     final pageContext = context;
-
-    showDialog(
+    showShadDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (ctx) => ShadDialog(
         title: Text(t.profile.logout),
-        content: const Text('Are you sure you want to sign out?'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
+          AppButton(
+            isOutlined: true,
+            onPressed: () => Navigator.pop(ctx),
             child: Text(t.common.cancel),
           ),
-          TextButton(
+          AppButton(
+            isDestructive: true,
             onPressed: () async {
-              final authVM = dialogContext.read<AuthViewModel>();
-              Navigator.of(dialogContext).pop();
+              final authVM = ctx.read<AuthViewModel>();
+              Navigator.of(ctx).pop();
               await authVM.logout();
-              // `MaterialApp.router` has no `routes` map, so
-              // `pushNamedAndRemoveUntil` would throw here.
               if (!pageContext.mounted) return;
               pageContext.go('/login');
             },
-            child: Text(
-              t.profile.logout,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+            child: Text(t.profile.logout),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _DetailRowSmall extends StatelessWidget {
-  final String label;
-  final String value;
-  const _DetailRowSmall({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: theme.textTheme.bodySmall),
-          Text(
-            value,
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MenuItem extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  final bool isDestructive;
-
-  const _MenuItem({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.isDestructive = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      leading: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: isDestructive
-              ? theme.colorScheme.error.withValues(alpha: 0.1)
-              : theme.colorScheme.primary.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Icon(
-          icon,
-          size: 22,
-          color: isDestructive
-              ? theme.colorScheme.error
-              : theme.colorScheme.primary,
-        ),
-      ),
-      title: Text(
-        title,
-        style: TextStyle(
-          color: isDestructive
-              ? theme.colorScheme.error
-              : theme.colorScheme.onSurface,
-          fontWeight: FontWeight.w700,
-          fontSize: 16,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      trailing: Icon(
-        Icons.arrow_forward_ios_rounded,
-        size: 14,
-        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-      ),
-      onTap: onTap,
     );
   }
 }

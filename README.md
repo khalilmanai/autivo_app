@@ -111,7 +111,7 @@ The base URL is resolved at **compile time** via `--dart-define` (see `lib/core/
 
 | `ENV` | Base URL |
 | --- | --- |
-| `dev` *(default)* | `http://192.168.1.21:5000/api/v1` |
+| `dev` *(default)* | `http://192.168.100.17:5000/api/v1` (development workstation LAN address) |
 | `staging` | `https://staging-api.autivo.com/api/v1` |
 | `prod` | `https://api.autivo.com/api/v1` |
 
@@ -121,7 +121,7 @@ You can also override the URL entirely:
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5000/api/v1
 ```
 
-> `10.0.2.2` is the Android emulator's alias for `localhost` — use it when the backend runs on your machine.
+> `10.0.2.2` is the Android emulator's alias for `localhost` — use it when the backend runs on your machine. Physical devices should use the workstation's LAN address; update the `dev` URL when that address changes.
 
 ### 4. Run the app
 

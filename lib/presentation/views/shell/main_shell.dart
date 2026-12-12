@@ -1,12 +1,17 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hugeicons/hugeicons.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../common_view.dart';
+import '../../../app/theme/index.dart';
+import '../../../core/widgets/curved_navigation_bar.dart';
+import '../../../l10n/translations/strings.g.dart';
 
-/// The four top-level destinations, in nav-bar order.
+/// The five top-level destinations, in nav-bar order.
 enum ShellTab {
   garage('/garage'),
   services('/services'),
+  health('/health'),
   catalog('/catalog'),
   profile('/profile');
 
@@ -27,9 +32,8 @@ class MainShell extends StatelessWidget {
   final String location;
 
   static ShellTab _tabFor(String location) {
-    if (location.startsWith('/services') || location.startsWith('/health')) {
-      return ShellTab.services;
-    }
+    if (location.startsWith('/services')) return ShellTab.services;
+    if (location.startsWith('/health')) return ShellTab.health;
     if (location.startsWith('/catalog')) return ShellTab.catalog;
     if (location.startsWith('/profile')) return ShellTab.profile;
     return ShellTab.garage;
@@ -37,38 +41,56 @@ class MainShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.t;
+    final t = Translations.of(context);
     final active = _tabFor(location);
+    final bg = ShadTheme.of(context).colorScheme.background;
 
-    return Scaffold(
-      body: child,
-      bottomNavigationBar: CurvedNavigationBar(
-        currentIndex: active.index,
-        onTap: (index) {
-          final target = ShellTab.values[index];
-          // Re-tapping the active tab is a no-op instead of rebuilding it.
-          if (target != active) context.go(target.location);
-        },
-        destinations: [
-          CurvedNavigationDestination(
-            icon: Icons.directions_car_outlined,
-            selectedIcon: Icons.directions_car_filled_rounded,
-            label: t.garage.garage,
-          ),
-          CurvedNavigationDestination(
-            icon: Icons.build_circle_outlined,
-            selectedIcon: Icons.build_circle_rounded,
-            label: t.services.services,
-          ),
-          CurvedNavigationDestination(
-            icon: Icons.explore_outlined,
-            selectedIcon: Icons.explore_rounded,
-            label: t.catalog.catalog,
-          ),
-          CurvedNavigationDestination(
-            icon: Icons.person_outline_rounded,
-            selectedIcon: Icons.person_rounded,
-            label: t.profile.profile,
+    return ColoredBox(
+      color: bg,
+      child: Column(
+        children: [
+          Expanded(child: child),
+          SafeArea(
+            top: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AppBreakpoint.navMaxWidth),
+                child: CurvedNavigationBar(
+                  currentIndex: active.index,
+                  onTap: (index) {
+                    final target = ShellTab.values[index];
+                    if (target != active) context.go(target.location);
+                  },
+                  destinations: [
+                CurvedNavigationDestination(
+                  icon: const HugeIcon(icon: HugeIcons.strokeRoundedCar01),
+                  selectedIcon: const HugeIcon(icon: HugeIcons.strokeRoundedCar01),
+                  label: t.garage.garage,
+                ),
+                CurvedNavigationDestination(
+                  icon: const HugeIcon(icon: HugeIcons.strokeRoundedWrench01),
+                  selectedIcon: const HugeIcon(icon: HugeIcons.strokeRoundedWrench01),
+                  label: t.services.services,
+                ),
+                CurvedNavigationDestination(
+                  icon: const HugeIcon(icon: HugeIcons.strokeRoundedHealth),
+                  selectedIcon: const HugeIcon(icon: HugeIcons.strokeRoundedHealth),
+                  label: t.common.health,
+                ),
+                CurvedNavigationDestination(
+                  icon: const HugeIcon(icon: HugeIcons.strokeRoundedBookOpen01),
+                  selectedIcon: const HugeIcon(icon: HugeIcons.strokeRoundedBookOpen01),
+                  label: t.catalog.catalog,
+                ),
+                CurvedNavigationDestination(
+                  icon: const HugeIcon(icon: HugeIcons.strokeRoundedUser),
+                  selectedIcon: const HugeIcon(icon: HugeIcons.strokeRoundedUser),
+                  label: t.profile.profile,
+                ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),

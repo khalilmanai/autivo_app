@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/network/api_exception.dart';
 import '../../data/models/user.dart';
@@ -10,6 +11,8 @@ class UserViewModel extends ChangeNotifier {
   final UpdatePreferencesUseCase _updatePreferencesUseCase;
   final ChangeEmailUseCase _changeEmailUseCase;
   final ChangePasswordUseCase _changePasswordUseCase;
+  final UploadAvatarUseCase _uploadAvatarUseCase;
+  final DeleteAvatarUseCase _deleteAvatarUseCase;
 
   UserViewModel(
     this._getProfileUseCase,
@@ -17,6 +20,8 @@ class UserViewModel extends ChangeNotifier {
     this._updatePreferencesUseCase,
     this._changeEmailUseCase,
     this._changePasswordUseCase,
+    this._uploadAvatarUseCase,
+    this._deleteAvatarUseCase,
   );
 
   bool _isLoading = false;
@@ -144,6 +149,40 @@ class UserViewModel extends ChangeNotifier {
     _setLoading(false);
 
     if (result.isSuccess) {
+      return true;
+    } else {
+      _setError(result.error!);
+      return false;
+    }
+  }
+
+  Future<bool> uploadAvatar(XFile file) async {
+    _setLoading(true);
+    _setError(null);
+
+    final result = await _uploadAvatarUseCase(file);
+    _setLoading(false);
+
+    if (result.isSuccess) {
+      _user = result.data;
+      notifyListeners();
+      return true;
+    } else {
+      _setError(result.error!);
+      return false;
+    }
+  }
+
+  Future<bool> deleteAvatar() async {
+    _setLoading(true);
+    _setError(null);
+
+    final result = await _deleteAvatarUseCase(null);
+    _setLoading(false);
+
+    if (result.isSuccess) {
+      _user = result.data;
+      notifyListeners();
       return true;
     } else {
       _setError(result.error!);

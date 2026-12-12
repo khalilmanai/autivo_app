@@ -1,3 +1,5 @@
+import 'package:image_picker/image_picker.dart';
+
 import '../../core/network/api_client.dart';
 import '../../domain/repositories/user_repository.dart';
 import '../datasources/remote/user_api.dart';
@@ -40,4 +42,11 @@ class UserRepository implements IUserRepository {
     currentPassword: currentPassword,
     newPassword: newPassword,
   );
+
+  @override
+  Future<Result<UserProfile>> uploadAvatar(XFile file) =>
+      _api.uploadAvatar(file);
+
+  @override
+  Future<Result<UserProfile>> deleteAvatar() => _api.deleteAvatar();
 }

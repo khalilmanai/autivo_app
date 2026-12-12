@@ -1,3 +1,5 @@
+import 'package:image_picker/image_picker.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../data/models/car.dart';
 import '../../../data/models/vin_decode.dart';
@@ -66,4 +68,30 @@ class DecodeVinUseCase extends UseCase<VinDecodeResult, String> {
   @override
   Future<Result<VinDecodeResult>> call(String vin) =>
       _repository.decodeVin(vin);
+}
+
+class UploadCarImageUseCase extends UseCase<Car, UploadCarImageParams> {
+  final ICarRepository _repository;
+
+  UploadCarImageUseCase(this._repository);
+
+  @override
+  Future<Result<Car>> call(UploadCarImageParams params) =>
+      _repository.uploadImage(params.carId, params.file);
+}
+
+class UploadCarImageParams {
+  final String carId;
+  final XFile file;
+
+  UploadCarImageParams({required this.carId, required this.file});
+}
+
+class DeleteCarImageUseCase extends UseCase<Car, String> {
+  final ICarRepository _repository;
+
+  DeleteCarImageUseCase(this._repository);
+
+  @override
+  Future<Result<Car>> call(String carId) => _repository.deleteImage(carId);
 }

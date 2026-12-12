@@ -1,531 +1,175 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../../../app/theme/index.dart';
+import '../../../core/utils/api_error_localizer.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_refresh.dart';
+import '../../../core/widgets/app_scaffold.dart';
+import '../../../core/widgets/app_search_field.dart';
+import '../../../core/widgets/app_spacing.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/loading_states.dart';
+import '../../../data/models/catalog.dart';
+import '../../../l10n/translations/strings.g.dart';
 import '../../viewmodels/catalog_viewmodel.dart';
-import '../common_view.dart';
 import 'catalog_selection.dart';
 
 export 'catalog_selection.dart';
 
 class CatalogScreen extends StatefulWidget {
-  /// When true the screen is opened to choose a vehicle rather than to browse
-  /// one: the previous selection is discarded on entry and a "use this
-  /// vehicle" action appears that pops a [CatalogVehicleSelection] back to the
-  /// caller.
   final bool pickerMode;
-
   const CatalogScreen({super.key, this.pickerMode = false});
-
   @override
   State<CatalogScreen> createState() => _CatalogScreenState();
 }
 
-class _CatalogScreenState extends State<CatalogScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
+class _CatalogScreenState extends State<CatalogScreen> {
+  int _tab = 0;
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final catalogVM = context.read<CatalogViewModel>();
-      // A picker is a fresh decision, so a selection left over from browsing
-      // the catalog tab would otherwise silently pre-select a vehicle.
-      if (widget.pickerMode) catalogVM.clearSelection();
-      catalogVM.loadMakes();
+      final vm = context.read<CatalogViewModel>();
+      if (widget.pickerMode) {
+        vm.clearSelection();
+        vm.setMakeQuery('');
+      }
+      vm.loadMakes();
     });
   }
 
   @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = context.t;
-
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: Text(
-          widget.pickerMode
-              ? t.catalog.selectVehicle
-              : t.catalog.vehicleCatalog,
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorWeight: 3,
-          indicatorSize: TabBarIndicatorSize.tab,
-          tabs: [
-            Tab(text: t.catalog.makes),
-            Tab(text: t.catalog.models),
-            Tab(text: t.catalog.specifications),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
+    final t = Translations.of(context);
+    return AppScaffold(
+      title: widget.pickerMode
+          ? t.catalog.selectVehicle
+          : t.catalog.vehicleCatalog,
+      body: Column(
         children: [
-          _MakesTab(tabController: _tabController),
-          _ModelsTab(tabController: _tabController),
-          _SpecsTab(
-            tabController: _tabController,
-            pickerMode: widget.pickerMode,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.gutter,
+              AppSpacing.sm,
+              AppSpacing.gutter,
+              0,
+            ),
+            child: ShadTabs<int>(
+              value: _tab,
+              onChanged: (v) => setState(() => _tab = v),
+              scrollable: true,
+              tabs: [
+                ShadTab(
+                  value: 0,
+                  content: const SizedBox.shrink(),
+                  child: Text(t.catalog.makes),
+                ),
+                ShadTab(
+                  value: 1,
+                  content: const SizedBox.shrink(),
+                  child: Text(t.catalog.models),
+                ),
+                ShadTab(
+                  value: 2,
+                  content: const SizedBox.shrink(),
+                  child: Text(t.catalog.configurations),
+                ),
+                ShadTab(
+                  value: 3,
+                  content: const SizedBox.shrink(),
+                  child: Text(t.catalog.specifications),
+                ),
+              ],
+            ),
+          ),
+          const VGap(AppSpacing.sm),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: AppMotion.fast,
+              child: KeyedSubtree(
+                key: ValueKey(_tab),
+                child: switch (_tab) {
+                  0 => _MakesTab(
+                    onPick: (make) {
+                      final vm = context.read<CatalogViewModel>();
+                      vm.clearSelection();
+                      vm.loadModels(make);
+                      setState(() => _tab = 1);
+                    },
+                  ),
+                  1 => _ModelsTab(
+                    onPick: (model) => _showYearSelector(context, model),
+                    onBack: () => setState(() => _tab = 0),
+                  ),
+                  2 => _SpecsTab(
+                    pickerMode: widget.pickerMode,
+                    onBack: () => setState(() => _tab = 0),
+                  ),
+                  _ => _VehicleSpecsTab(pickerMode: widget.pickerMode),
+                },
+              ),
+            ),
           ),
         ],
       ),
     );
   }
-}
 
-class _MakesTab extends StatefulWidget {
-  final TabController tabController;
-  const _MakesTab({required this.tabController});
-
-  @override
-  State<_MakesTab> createState() => _MakesTabState();
-}
-
-class _MakesTabState extends State<_MakesTab> {
-  final _searchController = TextEditingController();
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  void _onSearchChanged(String query) {
-    context.read<CatalogViewModel>().setMakeQuery(query);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = context.t;
-    final catalogVM = context.watch<CatalogViewModel>();
-    final makes = catalogVM.filteredMakes;
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter,
-            AppSpacing.md,
-            AppSpacing.gutter,
-            AppSpacing.sm,
-          ),
-          child: AppSearchField(
-            controller: _searchController,
-            hint: t.catalog.searchMakes,
-            clearTooltip: t.catalog.clearSearch,
-            onChanged: _onSearchChanged,
-            onSubmitted: (_) => FocusScope.of(context).unfocus(),
-          ),
-        ),
-        Expanded(
-          child: catalogVM.isLoading
-              ? const Center(child: AppLoader())
-              : catalogVM.makes.isEmpty
-              ? catalogVM.error != null
-                    ? ErrorState(
-                        title: t.common.error,
-                        message: localizeApiError(
-                          catalogVM.error!.code,
-                          t,
-                          fallback: catalogVM.error!.message,
-                        ),
-                        onRetry: () => catalogVM.loadMakes(),
-                      )
-                    : EmptyState(
-                        title: t.catalog.noMakesFound,
-                        icon: Icons.search_off_rounded,
-                      )
-              : makes.isEmpty
-              ? EmptyState(
-                  title: t.catalog.noResults,
-                  subtitle: t.catalog.nothingMatches,
-                  icon: Icons.search_off_rounded,
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.gutter,
-                    AppSpacing.sm,
-                    AppSpacing.gutter,
-                    AppSpacing.huge,
-                  ),
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  itemCount: makes.length,
-                  itemBuilder: (context, index) {
-                    final make = makes[index];
-                    return EntranceFadeSlide(
-                      index: index,
-                      child: AppCard(
-                        margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                        padding: EdgeInsets.zero,
-                        onTap: () {
-                          // Dismiss the keyboard so the tab change is not
-                          // fought by the on-screen keyboard.
-                          FocusScope.of(context).unfocus();
-                          catalogVM.loadModels(make);
-                          widget.tabController.animateTo(1);
-                        },
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: 10,
-                          ),
-                          leading: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.primary.withValues(
-                                alpha: 0.1,
-                              ),
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.card,
-                              ),
-                            ),
-                            child: Icon(
-                              Icons.directions_car_filled_rounded,
-                              color: theme.colorScheme.primary,
-                              size: 24,
-                            ),
-                          ),
-                          title: Text(
-                            make,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          trailing: Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 14,
-                            color: theme.colorScheme.onSurfaceVariant
-                                .withValues(alpha: 0.5),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ModelsTab extends StatefulWidget {
-  final TabController tabController;
-  const _ModelsTab({required this.tabController});
-
-  @override
-  State<_ModelsTab> createState() => _ModelsTabState();
-}
-
-class _ModelsTabState extends State<_ModelsTab> {
-  final _searchController = TextEditingController();
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  void _onSearchChanged(String query) {
-    context.read<CatalogViewModel>().setModelQuery(query);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = context.t;
-    final catalogVM = context.watch<CatalogViewModel>();
-    final selectedMake = catalogVM.selectedMake;
-
-    if (selectedMake == null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.west_rounded,
-                size: 32,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-            const Gap(20),
-            Text(
-              t.catalog.selectMake,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final models = catalogVM.filteredModels;
-
-    // The ViewModel clears the query when a different brand is picked; mirror
-    // that into the field so the text cannot drift from the filtered list.
-    if (_searchController.text != catalogVM.modelQuery) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final value = context.read<CatalogViewModel>().modelQuery;
-        if (_searchController.text == value) return;
-        _searchController.value = TextEditingValue(
-          text: value,
-          selection: TextSelection.collapsed(offset: value.length),
-        );
-      });
-    }
-
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter,
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.sm,
-          ),
-          color: theme.colorScheme.surface,
-          child: Row(
-            children: [
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(AppRadius.badge),
-                  ),
-                  // Flexible + ellipsis: long brand names used to overflow the
-                  // header row next to the "Models" label.
-                  child: Text(
-                    selectedMake,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-              const Gap(12),
-              Text(t.catalog.models, style: theme.textTheme.titleMedium),
-              const Spacer(),
-              IconButton(
-                onPressed: () {
-                  catalogVM.clearSelection();
-                  widget.tabController.animateTo(0);
-                },
-                icon: const Icon(Icons.refresh_rounded, size: 20),
-                tooltip: t.catalog.clearSearch,
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter,
-            AppSpacing.xs,
-            AppSpacing.gutter,
-            AppSpacing.xs,
-          ),
-          child: AppSearchField(
-            controller: _searchController,
-            hint: t.catalog.searchModels,
-            clearTooltip: t.catalog.clearSearch,
-            onChanged: _onSearchChanged,
-            onSubmitted: (_) => FocusScope.of(context).unfocus(),
-          ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: catalogVM.isLoading
-              ? const Center(child: AppLoader())
-              : catalogVM.models.isEmpty
-              ? catalogVM.error != null
-                    ? ErrorState(
-                        title: t.common.error,
-                        message: localizeApiError(
-                          catalogVM.error!.code,
-                          t,
-                          fallback: catalogVM.error!.message,
-                        ),
-                        onRetry: () => catalogVM.loadModels(selectedMake),
-                      )
-                    : EmptyState(
-                        title: t.catalog.noModelsFound,
-                        icon: Icons.search_off_rounded,
-                      )
-              : models.isEmpty
-              ? EmptyState(
-                  title: t.catalog.noResults,
-                  subtitle: t.catalog.nothingMatches,
-                  icon: Icons.search_off_rounded,
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.gutter,
-                    AppSpacing.md,
-                    AppSpacing.gutter,
-                    AppSpacing.huge,
-                  ),
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  itemCount: models.length,
-                  itemBuilder: (context, index) {
-                    final model = models[index];
-                    return EntranceFadeSlide(
-                      index: index,
-                      child: AppCard(
-                        margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                        padding: EdgeInsets.zero,
-                        onTap: () {
-                          FocusScope.of(context).unfocus();
-                          _showYearSelector(context, model);
-                        },
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: 6,
-                          ),
-                          leading: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.secondary.withValues(
-                                alpha: 0.1,
-                              ),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.model_training_rounded,
-                              color: theme.colorScheme.secondary,
-                              size: 22,
-                            ),
-                          ),
-                          title: Text(
-                            model,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          trailing: Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 14,
-                            color: theme.colorScheme.onSurfaceVariant
-                                .withValues(alpha: 0.5),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
-  }
-
-  void _showYearSelector(BuildContext context, String model) {
-    final catalogVM = context.read<CatalogViewModel>();
-    final theme = Theme.of(context);
-    final t = context.t;
-    // The `itemBuilder` below shadows `context` with the bottom sheet's own
-    // (soon-to-be-popped) context, so keep a reference to the page's.
-    final pageContext = context;
-    // Capture the brand before the sheet opens: the previous code read it from
-    // inside the tap, where it could already have been reset.
-    final make = catalogVM.selectedMake;
+  Future<void> _showYearSelector(BuildContext context, String model) async {
+    final vm = context.read<CatalogViewModel>();
+    final t = Translations.of(context);
+    final make = vm.selectedMake;
     if (make == null) return;
-
-    // Only offer years the backend actually has data for. The old picker
-    // rendered a hardcoded 30-year grid (currentYear - index), so selecting a
-    // year the model never existed in led to a dead end.
-    final yearsFuture = catalogVM.loadYears(make, model);
-
-    AppBottomSheet.show(
+    final yearsFuture = vm.loadYears(make, model);
+    await AppBottomSheet.show<void>(
       context: context,
       title: Text('${t.catalog.selectYear} - $model'),
-      child: Container(
-        height: MediaQuery.of(context).size.height * 0.6,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+      child: SizedBox(
+        height: (MediaQuery.sizeOf(context).height * 0.55).clamp(320.0, 560.0),
         child: FutureBuilder<List<int>>(
           future: yearsFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
               return const Center(child: AppLoader());
             }
-
-            final years = snapshot.data ?? const <int>[];
+            final years = snap.data ?? const <int>[];
             if (years.isEmpty) {
               return EmptyState(
                 title: t.catalog.noYearsForModel,
-                icon: Icons.event_busy_rounded,
+                icon: LucideIcons.calendarX,
               );
             }
-
             return GridView.builder(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: AppBreakpoint.gridColumnsFor(
+                  MediaQuery.sizeOf(context).width,
+                  max: 4,
+                ),
+                mainAxisSpacing: AppSpacing.xs,
+                crossAxisSpacing: AppSpacing.xs,
                 childAspectRatio: 2.2,
               ),
               itemCount: years.length,
-              itemBuilder: (context, index) {
-                final year = years[index];
-                return InkWell(
-                  onTap: () async {
+              itemBuilder: (context, i) {
+                final year = years[i];
+                return AppButton(
+                  isOutlined: true,
+                  width: double.infinity,
+                  onPressed: () async {
                     Navigator.pop(context);
-
-                    // Previously fired 4 un-awaited requests, which raced on
-                    // the shared `_isLoading` / `_error` fields and could
-                    // leave a stale error on screen.
                     await Future.wait([
-                      catalogVM.loadConfigurations(make, model, year),
-                      catalogVM.loadEngines(make, model, year),
-                      catalogVM.loadTransmissions(make, model, year),
+                      vm.loadConfigurations(make, model, year),
+                      vm.loadEngines(make, model, year),
+                      vm.loadTransmissions(make, model, year),
                     ]);
-
-                    if (!pageContext.mounted) return;
-                    widget.tabController.animateTo(2);
+                    if (mounted) setState(() => _tab = 2);
                   },
-
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: theme.colorScheme.outline),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      year.toString(),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ),
+                  child: Text('$year'),
                 );
               },
             );
@@ -536,396 +180,576 @@ class _ModelsTabState extends State<_ModelsTab> {
   }
 }
 
-class _SpecsTab extends StatelessWidget {
-  final TabController tabController;
-  final bool pickerMode;
-  const _SpecsTab({required this.tabController, this.pickerMode = false});
-
-  /// Pops the chosen vehicle to the caller. Only reachable once a year has
-  /// been picked, which is the point at which the catalog knows enough to
-  /// prefill the Add Car form.
-  void _useThisVehicle(BuildContext context, CatalogViewModel catalogVM) {
-    final make = catalogVM.selectedMake;
-    final model = catalogVM.selectedModel;
-    final year = catalogVM.selectedYear;
-    if (make == null || model == null || year == null) return;
-
-    Navigator.of(context).pop(
-      buildCatalogSelection(
-        make: make,
-        model: model,
-        year: year,
-        engines: catalogVM.engines,
-        transmissions: catalogVM.transmissions,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = context.t;
-    final catalogVM = context.watch<CatalogViewModel>();
-
-    if (catalogVM.selectedMake == null || catalogVM.selectedModel == null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.settings_suggest_rounded,
-                size: 32,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-            const Gap(20),
-            Text(
-              t.catalog.selectModelFirst,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final canUseVehicle = pickerMode && catalogVM.selectedYear != null;
-
-    return DefaultTabController(
-      length: 3,
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-            color: theme.colorScheme.surface,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${catalogVM.selectedMake} ${catalogVM.selectedModel}',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      Text(
-                        '${t.catalog.yearLabel} ${catalogVM.selectedYear ?? '--'}',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: t.catalog.startOver,
-                  onPressed: () {
-                    catalogVM.clearSelection();
-                    tabController.animateTo(0);
-                  },
-                  icon: const Icon(Icons.refresh_rounded, size: 20),
-                ),
-              ],
-            ),
-          ),
-          if (pickerMode)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: canUseVehicle
-                      ? () => _useThisVehicle(context, catalogVM)
-                      : null,
-                  icon: const Icon(Icons.check_rounded, size: 20),
-                  label: Text(t.catalog.useThisVehicle),
-                ),
-              ),
-            ),
-          TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            labelStyle: const TextStyle(fontWeight: FontWeight.w800),
-            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
-            tabs: [
-              Tab(text: t.catalog.configurations),
-              Tab(text: t.catalog.engines),
-              Tab(text: t.catalog.transmissions),
-            ],
-          ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                _ConfigurationsList(),
-                _EnginesList(),
-                _TransmissionsList(),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+void _popVehicleSelection(BuildContext context, CatalogViewModel vm) {
+  final make = vm.selectedMake;
+  final model = vm.selectedModel;
+  final year = vm.selectedYear;
+  if (make == null || model == null || year == null) return;
+  Navigator.of(context).pop(
+    buildCatalogSelection(
+      make: make,
+      model: model,
+      year: year,
+      engines: vm.engines,
+      transmissions: vm.transmissions,
+    ),
+  );
 }
 
-class _ConfigurationsList extends StatelessWidget {
+class _MakesTab extends StatefulWidget {
+  final ValueChanged<String> onPick;
+  const _MakesTab({required this.onPick});
+  @override
+  State<_MakesTab> createState() => _MakesTabState();
+}
+
+class _MakesTabState extends State<_MakesTab> {
+  final _search = TextEditingController();
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final catalogVM = context.watch<CatalogViewModel>();
-
-    return catalogVM.isLoading
-        ? const Center(child: AppLoader())
-        : catalogVM.configurations.isEmpty
-        ? EmptyState(
-            title: t.catalog.noConfigurations,
-            icon: Icons.settings_rounded,
-          )
-        : ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-            itemCount: catalogVM.configurations.length,
-            itemBuilder: (context, index) {
-              final config = catalogVM.configurations[index];
-              return EntranceFadeSlide(
-                index: index,
-                child: AppCard(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final t = Translations.of(context);
+    final vm = context.watch<CatalogViewModel>();
+    final scheme = ShadTheme.of(context).colorScheme;
+    final makes = vm.filteredMakes;
+    if (_search.text != vm.makeQuery) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final v = context.read<CatalogViewModel>().makeQuery;
+        if (_search.text != v) {
+          _search.value = TextEditingValue(
+            text: v,
+            selection: TextSelection.collapsed(offset: v.length),
+          );
+        }
+      });
+    }
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(AppSpacing.gutter),
+          child: AppSearchField(
+            controller: _search,
+            hint: t.catalog.searchMakes,
+            onChanged: vm.setMakeQuery,
+          ),
+        ),
+        Expanded(
+          child: vm.isLoading
+              ? const Center(child: AppLoader())
+              : vm.makes.isEmpty
+              ? (vm.error != null
+                    ? ErrorState(
+                        title: t.common.error,
+                        message: localizeApiError(
+                          vm.error!.code,
+                          t,
+                          fallback: t.errors.unknownError,
+                        ),
+                        onRetry: vm.loadMakes,
+                      )
+                    : EmptyState(
+                        title: t.catalog.noMakesFound,
+                        icon: LucideIcons.searchX,
+                      ))
+              : makes.isEmpty
+              ? EmptyState(
+                  title: t.catalog.noResults,
+                  subtitle: t.catalog.nothingMatches,
+                  icon: LucideIcons.searchX,
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.gutter,
+                    0,
+                    AppSpacing.gutter,
+                    AppSpacing.giant * 2,
+                  ),
+                  itemCount: makes.length,
+                  separatorBuilder: (_, _) => const VGap(AppSpacing.sm),
+                  itemBuilder: (context, i) {
+                    final make = makes[i];
+                    return AppCard(
+                      onTap: () => widget.onPick(make),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.md,
+                      ),
+                      child: Row(
                         children: [
-                          Text(
-                            '${config.yearFrom} - ${config.yearTo}',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w900,
-                              color: theme.colorScheme.primary,
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withValues(alpha: .1),
+                              borderRadius: BorderRadius.circular(AppRadius.badge),
+                            ),
+                            child: Center(
+                              child: HugeIcon(
+                                icon: HugeIcons.strokeRoundedCar01,
+                                size: AppIconSize.md,
+                                color: scheme.primary,
+                              ),
                             ),
                           ),
-                          StatusBadge(status: config.market),
+                          const HGap(AppSpacing.md),
+                          Expanded(
+                            child: Text(
+                              make,
+                              style: ShadTheme.of(context).textTheme.small
+                                  .copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          HugeIcon(
+                            icon: HugeIcons.strokeRoundedArrowRight01,
+                            size: AppIconSize.sm,
+                            color: scheme.mutedForeground,
+                          ),
                         ],
                       ),
-                      const Gap(20),
-                      _ConfigSection(
-                        icon: Icons.bolt_rounded,
-                        title: t.catalog.engines,
-                        items: config.engines
-                            .map(
-                              (e) =>
-                                  '${e.name} (${e.displacementCc}cc, ${e.powerHp} HP)',
-                            )
-                            .toList(),
-                      ),
-                      const Gap(16),
-                      _ConfigSection(
-                        icon: Icons.settings_input_component_rounded,
-                        title: t.catalog.transmissions,
-                        items: config.transmissions
-                            .map(
-                              // Not `t`: that would shadow the translation
-                              // object this scope is reading from.
-                              (trans) =>
-                                  '${trans.name} (${trans.type}, ${trans.gears} ${t.catalog.gearsUnit})',
-                            )
-                            .toList(),
-                      ),
-                    ],
-                  ),
+                    ).animate(delay: (20 * i).ms).fadeIn(duration: 180.ms);
+                  },
                 ),
-              );
-            },
-          );
-  }
-}
-
-class _ConfigSection extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final List<String> items;
-
-  const _ConfigSection({
-    required this.icon,
-    required this.title,
-    required this.items,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(icon, size: 16, color: theme.colorScheme.primary),
-            const Gap(8),
-            Text(
-              title,
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-        const Gap(8),
-        ...items.map(
-          (item) => Padding(
-            padding: const EdgeInsets.only(left: 24, bottom: 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'â€¢ ',
-                  style: TextStyle(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    item,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ],
     );
   }
 }
 
-class _EnginesList extends StatelessWidget {
+class _ModelsTab extends StatefulWidget {
+  final ValueChanged<String> onPick;
+  final VoidCallback onBack;
+  const _ModelsTab({required this.onPick, required this.onBack});
+  @override
+  State<_ModelsTab> createState() => _ModelsTabState();
+}
+
+class _ModelsTabState extends State<_ModelsTab> {
+  final _search = TextEditingController();
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final catalogVM = context.watch<CatalogViewModel>();
-
-    return catalogVM.isLoading
-        ? const Center(child: AppLoader())
-        : catalogVM.engines.isEmpty
-        ? EmptyState(title: t.catalog.noEngines, icon: Icons.memory_rounded)
-        : ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-            itemCount: catalogVM.engines.length,
-            itemBuilder: (context, index) {
-              final engine = catalogVM.engines[index];
-              return EntranceFadeSlide(
-                index: index,
-                child: AppCard(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        Icons.bolt_rounded,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                    title: Text(
-                      engine.name,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        '${engine.displacementCc}cc \u2022 ${engine.cylinders} Cyl \u2022 ${engine.powerHp} HP \u2022 ${engine.fuelType}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
+    final t = Translations.of(context);
+    final vm = context.watch<CatalogViewModel>();
+    final scheme = ShadTheme.of(context).colorScheme;
+    final make = vm.selectedMake;
+    if (make == null) {
+      return EmptyState(
+        title: t.catalog.selectMake,
+        icon: LucideIcons.arrowLeft,
+      );
+    }
+    final models = vm.filteredModels;
+    if (_search.text != vm.modelQuery) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final v = context.read<CatalogViewModel>().modelQuery;
+        if (_search.text != v) {
+          _search.value = TextEditingValue(
+            text: v,
+            selection: TextSelection.collapsed(offset: v.length),
           );
+        }
+      });
+    }
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.gutter,
+            0,
+            AppSpacing.gutter,
+            8,
+          ),
+          child: Row(
+            children: [
+              AppBadge(label: make),
+              const HGap(AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  t.catalog.models,
+                  style: ShadTheme.of(
+                    context,
+                  ).textTheme.small.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              AppButton(
+                isText: true,
+                onPressed: () {
+                  vm.clearSelection();
+                  widget.onBack();
+                },
+                child: Text(t.catalog.clearSearch),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+          child: AppSearchField(
+            controller: _search,
+            hint: t.catalog.searchModels,
+            onChanged: vm.setModelQuery,
+          ),
+        ),
+        const VGap(AppSpacing.sm),
+        Expanded(
+          child: vm.isLoading
+              ? const Center(child: AppLoader())
+              : vm.models.isEmpty
+              ? (vm.error != null
+                    ? ErrorState(
+                        title: t.common.error,
+                        message: localizeApiError(
+                          vm.error!.code,
+                          t,
+                          fallback: t.errors.unknownError,
+                        ),
+                        onRetry: () => vm.loadModels(make),
+                      )
+                    : EmptyState(
+                        title: t.catalog.noModelsFound,
+                        icon: LucideIcons.searchX,
+                      ))
+              : models.isEmpty
+              ? EmptyState(
+                  title: t.catalog.noResults,
+                  subtitle: t.catalog.nothingMatches,
+                  icon: LucideIcons.searchX,
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.gutter,
+                    0,
+                    AppSpacing.gutter,
+                    AppSpacing.giant * 2,
+                  ),
+                  itemCount: models.length,
+                  separatorBuilder: (_, _) => const VGap(AppSpacing.sm),
+                  itemBuilder: (context, i) {
+                    final model = models[i];
+                    return AppCard(
+                      onTap: () => widget.onPick(model),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.md,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: scheme.secondary.withValues(alpha: .12),
+                              borderRadius: BorderRadius.circular(AppRadius.badge),
+                            ),
+                            child: Center(
+                              child: HugeIcon(
+                                icon: HugeIcons.strokeRoundedCar02,
+                                size: AppIconSize.md,
+                                color: scheme.primary,
+                              ),
+                            ),
+                          ),
+                          const HGap(AppSpacing.md),
+                          Expanded(
+                            child: Text(
+                              model,
+                              style: ShadTheme.of(context).textTheme.small
+                                  .copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          HugeIcon(
+                            icon: HugeIcons.strokeRoundedArrowRight01,
+                            size: AppIconSize.sm,
+                            color: scheme.mutedForeground,
+                          ),
+                        ],
+                      ),
+                    ).animate(delay: (20 * i).ms).fadeIn(duration: 180.ms);
+                  },
+                ),
+        ),
+      ],
+    );
   }
 }
 
-class _TransmissionsList extends StatelessWidget {
+class _SpecsTab extends StatelessWidget {
+  final bool pickerMode;
+  final VoidCallback onBack;
+  const _SpecsTab({required this.pickerMode, required this.onBack});
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final catalogVM = context.watch<CatalogViewModel>();
-
-    return catalogVM.isLoading
-        ? const Center(child: AppLoader())
-        : catalogVM.transmissions.isEmpty
-        ? EmptyState(
-            title: t.catalog.noTransmissions,
-            icon: Icons.settings_rounded,
-          )
-        : ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-            itemCount: catalogVM.transmissions.length,
-            itemBuilder: (context, index) {
-              final trans = catalogVM.transmissions[index];
-              return EntranceFadeSlide(
-                index: index,
-                child: AppCard(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.secondary.withValues(
-                          alpha: 0.1,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        Icons.settings_input_component_rounded,
-                        color: theme.colorScheme.secondary,
-                      ),
-                    ),
-                    title: Text(
-                      trans.name,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        '${trans.type} • ${trans.gears} ${t.catalog.gearsUnit}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
+    final t = Translations.of(context);
+    final vm = context.watch<CatalogViewModel>();
+    final tt = ShadTheme.of(context).textTheme;
+    final scheme = ShadTheme.of(context).colorScheme;
+    if (vm.selectedMake == null || vm.selectedModel == null) {
+      return EmptyState(
+        title: t.catalog.selectModelFirst,
+        icon: LucideIcons.settings2,
+      );
+    }
+    final canUse = pickerMode && vm.selectedYear != null;
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.gutter),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${vm.selectedMake} ${vm.selectedModel}',
+                    style: tt.h4.copyWith(fontWeight: FontWeight.w800),
                   ),
+                  Text(
+                    '${t.catalog.yearLabel} ${vm.selectedYear ?? '--'}',
+                    style: tt.muted,
+                  ),
+                ],
+              ),
+            ),
+            AppButton(
+              isText: true,
+              onPressed: () {
+                vm.clearSelection();
+                onBack();
+              },
+              child: Text(t.catalog.startOver),
+            ),
+          ],
+        ),
+        if (canUse) ...[
+          const VGap(AppSpacing.sm),
+          AppPrimaryButton(
+            label: t.catalog.useThisVehicle,
+            onPressed: () => _popVehicleSelection(context, vm),
+          ),
+        ],
+        const VGap(AppSpacing.md),
+        Text(
+          t.catalog.configurations,
+          style: tt.large.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const VGap(AppSpacing.sm),
+        if (vm.isLoading)
+          const Center(child: AppLoader())
+        else if (vm.configurations.isEmpty)
+          EmptyState(
+            title: t.catalog.noConfigurations,
+            icon: LucideIcons.settings,
+          )
+        else ...[
+          for (final c in vm.configurations)
+            AppCard(
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${c.yearFrom} - ${c.yearTo}',
+                          style: tt.small.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ),
+                      AppBadge(outline: true, label: c.market),
+                    ],
+                  ),
+                  const VGap(AppSpacing.xs),
+                  Text(
+                    '${t.catalog.engines}: ${c.engines.map((e) => e.name).join(', ')}',
+                    style: tt.muted,
+                  ),
+                  const VGap(AppSpacing.xxs),
+                  Text(
+                    '${t.catalog.transmissions}: ${c.transmissions.map((e) => e.name).join(', ')}',
+                    style: tt.muted,
+                  ),
+                ],
+              ),
+            ),
+        ],
+        const VGap(AppSpacing.md),
+        Text(
+          t.catalog.engines,
+          style: tt.large.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const VGap(AppSpacing.sm),
+        if (!vm.isLoading && vm.engines.isEmpty)
+          EmptyState(title: t.catalog.noEngines, icon: LucideIcons.cpu)
+        else ...[
+          for (final e in vm.engines)
+            AppCard(
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Text(
+                '${e.name} • ${e.displacementCc}cc • ${e.cylinders} cyl • ${e.powerHp} HP • ${e.fuelType}',
+                style: tt.small,
+              ),
+            ),
+        ],
+        const VGap(AppSpacing.md),
+        Text(
+          t.catalog.transmissions,
+          style: tt.large.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const VGap(AppSpacing.sm),
+        if (!vm.isLoading && vm.transmissions.isEmpty)
+          EmptyState(
+            title: t.catalog.noTransmissions,
+            icon: LucideIcons.settings,
+          )
+        else ...[
+          for (final tr in vm.transmissions)
+            AppCard(
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Text(
+                '${tr.name} • ${tr.type} • ${tr.gears} ${t.catalog.gearsUnit}',
+                style: tt.small,
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _VehicleSpecsTab extends StatefulWidget {
+  final bool pickerMode;
+  const _VehicleSpecsTab({required this.pickerMode});
+  @override
+  State<_VehicleSpecsTab> createState() => _VehicleSpecsTabState();
+}
+
+class _VehicleSpecsTabState extends State<_VehicleSpecsTab> {
+  List<VehicleSpec> _specs = const [];
+  bool _loading = false;
+  String? _error;
+  String? _key;
+  String? _selectionKey(CatalogViewModel vm) {
+    final m = vm.selectedMake, mo = vm.selectedModel, y = vm.selectedYear;
+    if (m == null || mo == null || y == null) return null;
+    return '$m|$mo|$y';
+  }
+
+  Future<void> _load(CatalogViewModel vm) async {
+    final m = vm.selectedMake, mo = vm.selectedModel, y = vm.selectedYear;
+    if (m == null || mo == null || y == null) return;
+    setState(() => _loading = true);
+    await vm.loadSpecs(make: m, model: mo, year: y);
+    if (!mounted) return;
+    final err = vm.error;
+    setState(() {
+      _loading = false;
+      _key = '$m|$mo|$y';
+      _specs = err == null ? vm.specs : const [];
+      _error = err == null
+          ? null
+          : localizeApiError(
+              err.code,
+              Translations.of(context),
+              fallback: Translations.of(context).errors.unknownError,
+            );
+    });
+    vm.clearError();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Translations.of(context);
+    final vm = context.watch<CatalogViewModel>();
+    final key = _selectionKey(vm);
+    if (key == null) {
+      return EmptyState(
+        title: t.catalog.selectModelFirst,
+        icon: LucideIcons.fileText,
+      );
+    }
+    if (!_loading && _key != key) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _load(context.read<CatalogViewModel>());
+      });
+    }
+    final canUse = widget.pickerMode && vm.selectedYear != null;
+    return AppRefresh(
+      onRefresh: () => _load(vm),
+      child: ListView(
+        padding: const EdgeInsets.all(AppSpacing.gutter),
+        children: [
+          Text(
+            '${vm.selectedMake} ${vm.selectedModel} ${vm.selectedYear}',
+            style: ShadTheme.of(
+              context,
+            ).textTheme.h4.copyWith(fontWeight: FontWeight.w800),
+          ),
+          if (canUse) ...[
+            const VGap(AppSpacing.sm),
+            AppPrimaryButton(
+              label: t.catalog.useThisVehicle,
+              onPressed: () => _popVehicleSelection(context, vm),
+            ),
+          ],
+          const VGap(AppSpacing.md),
+          if (_loading)
+            const Center(child: AppLoader())
+          else if (_error != null)
+            ErrorState(
+              title: t.common.error,
+              message: _error,
+              onRetry: () => _load(vm),
+            )
+          else if (_specs.isEmpty)
+            EmptyState(
+              title: t.catalog.noYearsForModel,
+              subtitle: t.catalog.nothingMatches,
+              icon: LucideIcons.database,
+            )
+          else ...[
+            for (final s in _specs)
+              AppCard(
+                margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      [
+                        s.trim,
+                        s.body,
+                      ].where((p) => p.trim().isNotEmpty).join(' • '),
+                      style: ShadTheme.of(
+                        context,
+                      ).textTheme.small.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const VGap(AppSpacing.xs),
+                    Text('${t.catalog.fuel}: ${s.fuelType}'),
+                    Text('${t.catalog.drivetrain}: ${s.driveType}'),
+                    Text('${t.common.transmission}: ${s.transmission}'),
+                    Text(
+                      '${t.common.engine}: ${s.engineCc ?? '--'} cc / ${s.engineCylinders ?? '--'} cyl',
+                    ),
+                  ],
                 ),
-              );
-            },
-          );
+              ),
+          ],
+        ],
+      ),
+    );
   }
 }

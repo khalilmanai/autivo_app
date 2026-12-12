@@ -1,0 +1,23 @@
+{
+  "emailRequired": "Email is required",
+  "emailInvalid": "Please enter a valid email address",
+  "passwordRequired": "Password is required",
+  "passwordMinLength": "Password must be at least {min} characters",
+  "passwordMaxLength": "Password must be at most {max} characters",
+  "passwordLowercase": "Password must contain a lowercase letter",
+  "passwordUppercase": "Password must contain an uppercase letter",
+  "passwordDigit": "Password must contain a digit",
+  "passwordSpecial": "Password must contain a special character",
+  "confirmPasswordRequired": "Please confirm your password",
+  "passwordsMismatch": "Passwords do not match",
+  "fieldRequired": "{field} is required",
+  "fieldMinLength": "{field} must be at least {min} characters",
+  "fieldMaxLength": "{field} must be at most {max} characters",
+  "vinInvalid": "VIN must be 17 characters (letters and numbers, no I, O, Q)",
+  "mileageInvalid": "Mileage must be a non-negative number",
+  "yearRequired": "Year is required",
+  "yearRange": "Year must be between {min} and {max}",
+  "nonNegative": "{field} must be a non-negative number",
+  "thisField": "This field",
+  "value": "Value"
+}

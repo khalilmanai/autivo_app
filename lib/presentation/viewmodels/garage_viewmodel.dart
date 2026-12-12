@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/network/api_exception.dart';
 import '../../data/models/car.dart';
@@ -12,6 +13,8 @@ class GarageViewModel extends ChangeNotifier {
   final UpdateCarUseCase _updateCarUseCase;
   final DeleteCarUseCase _deleteCarUseCase;
   final DecodeVinUseCase _decodeVinUseCase;
+  final UploadCarImageUseCase _uploadCarImageUseCase;
+  final DeleteCarImageUseCase _deleteCarImageUseCase;
 
   GarageViewModel(
     this._createCarUseCase,
@@ -20,6 +23,8 @@ class GarageViewModel extends ChangeNotifier {
     this._updateCarUseCase,
     this._deleteCarUseCase,
     this._decodeVinUseCase,
+    this._uploadCarImageUseCase,
+    this._deleteCarImageUseCase,
   );
 
   bool _isLoading = false;
@@ -148,6 +153,46 @@ class GarageViewModel extends ChangeNotifier {
 
     if (result.isSuccess) {
       _vinDecodeResult = result.data;
+      notifyListeners();
+      return true;
+    } else {
+      _setError(result.error!);
+      return false;
+    }
+  }
+
+  Future<bool> uploadCarImage(String carId, XFile file) async {
+    _setLoading(true);
+    _setError(null);
+
+    final result = await _uploadCarImageUseCase(
+      UploadCarImageParams(carId: carId, file: file),
+    );
+    _setLoading(false);
+
+    if (result.isSuccess) {
+      final index = _cars.indexWhere((c) => c.id == carId);
+      if (index != -1) _cars[index] = result.data!;
+      if (_selectedCar?.id == carId) _selectedCar = result.data;
+      notifyListeners();
+      return true;
+    } else {
+      _setError(result.error!);
+      return false;
+    }
+  }
+
+  Future<bool> deleteCarImage(String carId) async {
+    _setLoading(true);
+    _setError(null);
+
+    final result = await _deleteCarImageUseCase(carId);
+    _setLoading(false);
+
+    if (result.isSuccess) {
+      final index = _cars.indexWhere((c) => c.id == carId);
+      if (index != -1) _cars[index] = result.data!;
+      if (_selectedCar?.id == carId) _selectedCar = result.data;
       notifyListeners();
       return true;
     } else {

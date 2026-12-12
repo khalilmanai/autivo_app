@@ -1,5 +1,6 @@
 const String kAppName = 'Autivo';
 const String kAppVersion = '1.0.0';
+const String kSupportEmail = 'support@autivo.app';
 
 class ErrorCodes {
   // Auth
@@ -17,6 +18,7 @@ class ErrorCodes {
   static const String invalidPassword = 'INVALID_PASSWORD';
   static const String invalidGoogleToken = 'INVALID_GOOGLE_TOKEN';
   static const String googleNoEmail = 'GOOGLE_NO_EMAIL';
+  static const String timeout = 'TIMEOUT';
 
   // User
   static const String userNotFound = 'USER_NOT_FOUND';
@@ -50,7 +52,7 @@ class ErrorCodes {
   static const String routeNotFound = 'ROUTE_NOT_FOUND';
 
   // Frontend-only
-  static const String timeout = 'TIMEOUT';
+
   static const String networkError = 'NETWORK_ERROR';
   static const String unknownError = 'UNKNOWN_ERROR';
 }

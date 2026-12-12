@@ -1,10 +1,17 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../../../app/theme/index.dart';
 import '../../../core/storage/prefs_service.dart';
+import '../../../core/widgets/app_logo.dart';
+import '../../../core/widgets/app_spacing.dart';
+import '../../../core/widgets/curved_background.dart';
+import '../../../core/widgets/loading_states.dart';
+import '../../../l10n/translations/strings.g.dart';
 import '../../viewmodels/auth_viewmodel.dart';
-import '../common_view.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -22,19 +29,15 @@ class _SplashScreenState extends State<SplashScreen> {
 
   Future<void> _initialize() async {
     final authVM = context.read<AuthViewModel>();
-
     try {
       final start = DateTime.now();
       final loggedIn = await authVM.tryAutoLogin();
-
       final elapsed = DateTime.now().difference(start);
       const minimumSplash = Duration(milliseconds: 1600);
       if (elapsed < minimumSplash) {
         await Future.delayed(minimumSplash - elapsed);
       }
-
       if (!mounted) return;
-
       if (loggedIn) {
         context.go('/');
       } else if (PrefsService.isFirstLaunch()) {
@@ -49,11 +52,13 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final t = Translations.of(context);
+    final scheme = ShadTheme.of(context).colorScheme;
+    final tt = ShadTheme.of(context).textTheme;
 
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      body: CurvedBackground(
+    return ColoredBox(
+      color: scheme.background,
+      child: CurvedBackground(
         enableAnimation: false,
         child: SafeArea(
           child: Center(
@@ -62,41 +67,38 @@ class _SplashScreenState extends State<SplashScreen> {
               children: [
                 Hero(
                   tag: 'app_logo',
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.directions_car_filled_rounded,
-                        size: 60,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                ),
-                const Gap(32),
+                  child: const AppLogo(size: 112, iconSize: 48),
+                ).animate().fadeIn(duration: 320.ms).scale(begin: const Offset(.92, .92), end: const Offset(1, 1), curve: AppMotion.enter),
+                const VGap(AppSpacing.xl),
                 Text(
-                  'Autivo',
-                  style: theme.textTheme.displaySmall?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -1.5,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-                const Gap(8),
+                  t.common.appTitle,
+                  style: tt.h1.copyWith(fontWeight: FontWeight.w800, letterSpacing: -1.5),
+                ).animate(delay: 80.ms).fadeIn(duration: 280.ms).slideY(begin: .12, end: 0),
+                const VGap(AppSpacing.sm),
                 Text(
-                  'SMART VEHICLE MANAGEMENT',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 2,
+                  t.profile.appDescription.toUpperCase(),
+                  style: tt.small.copyWith(color: scheme.primary, fontWeight: FontWeight.w800, letterSpacing: 2),
+                  textAlign: TextAlign.center,
+                ).animate(delay: 140.ms).fadeIn(duration: 280.ms),
+                const VGap(AppSpacing.huge),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(color: scheme.border),
+                    color: scheme.card.withValues(alpha: .7),
                   ),
-                ),
-                const Gap(64),
-                const AppLoader(size: 28),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      HugeIcon(icon: HugeIcons.strokeRoundedWifi01, size: AppIconSize.sm, color: scheme.accentForeground),
+                      const HGap(AppSpacing.xs),
+                      Text(t.common.connected, style: tt.small.copyWith(fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ).animate(delay: 220.ms).fadeIn(duration: 260.ms),
+                const VGap(AppSpacing.md),
+                const AppLoader(size: 28).animate(delay: 260.ms).fadeIn(),
               ],
             ),
           ),

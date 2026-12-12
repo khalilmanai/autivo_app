@@ -1,9 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../app/theme/racing_theme.dart';
+import '../../l10n/translations/strings.g.dart';
+import 'app_button.dart';
+import 'app_card.dart';
 import 'app_spacing.dart';
 
-/// Inline spinner sized for embedding in a button or a list row.
 class AppLoader extends StatelessWidget {
   const AppLoader({super.key, this.size = 24, this.color});
 
@@ -12,23 +15,20 @@ class AppLoader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
+    final scheme = ShadTheme.of(context).colorScheme;
     return SizedBox(
       width: size,
       height: size,
-      child: CircularProgressIndicator(
-        strokeWidth: 2.5,
-        valueColor: AlwaysStoppedAnimation(color ?? theme.colorScheme.primary),
+      child: Center(
+        child: CupertinoActivityIndicator(
+          radius: size * 0.35,
+          color: color ?? scheme.primary,
+        ),
       ),
     );
   }
 }
 
-/// Pulsing placeholder block used while first-load data is in flight.
-///
-/// Preferred over a bare spinner for list content: it reserves the final
-/// layout, so the page does not jump when real data arrives.
 class AppSkeleton extends StatefulWidget {
   const AppSkeleton({
     super.key,
@@ -40,9 +40,7 @@ class AppSkeleton extends StatefulWidget {
 
   final double? width;
   final double? height;
-
-  /// Ignored when [shape] is [BoxShape.circle].
-  final BorderRadius? borderRadius;
+  final BorderRadiusGeometry? borderRadius;
   final BoxShape shape;
 
   @override
@@ -51,10 +49,16 @@ class AppSkeleton extends StatefulWidget {
 
 class _AppSkeletonState extends State<AppSkeleton>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  )..repeat(reverse: true);
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+  }
 
   @override
   void dispose() {
@@ -64,24 +68,26 @@ class _AppSkeletonState extends State<AppSkeleton>
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
+    final scheme = ShadTheme.of(context).colorScheme;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
+        final t = _controller.value;
+        final base = scheme.muted;
+        final highlight = Color.alphaBlend(
+          scheme.foreground.withValues(alpha: 0.06),
+          scheme.muted,
+        );
         return Container(
           width: widget.width,
-          height: widget.height ?? 16,
+          height: widget.height,
           decoration: BoxDecoration(
-            color: Color.lerp(
-              scheme.surfaceContainerHigh,
-              scheme.surfaceContainerHighest,
-              _controller.value,
-            ),
             shape: widget.shape,
             borderRadius: widget.shape == BoxShape.circle
                 ? null
-                : (widget.borderRadius ?? BorderRadius.circular(12)),
+                : (widget.borderRadius ??
+                      BorderRadius.circular(AppRadius.badge)),
+            color: Color.lerp(base, highlight, t),
           ),
         );
       },
@@ -89,107 +95,107 @@ class _AppSkeletonState extends State<AppSkeleton>
   }
 }
 
-/// Wraps [child] in a travelling highlight sweep.
-///
-/// The previous version was a no-op (`enabled ? child : child`) and is kept as
-/// a thin wrapper for call sites that want to opt in explicitly.
-class AppShimmer extends StatelessWidget {
-  const AppShimmer({required this.child, super.key, this.enabled = true});
+class CardSkeleton extends StatelessWidget {
+  const CardSkeleton({super.key, this.hasImage = false});
 
-  final Widget child;
-  final bool enabled;
+  final bool hasImage;
 
   @override
   Widget build(BuildContext context) {
-    if (!enabled) return child;
-    return _ShimmerSweep(child: child);
-  }
-}
-
-class _ShimmerSweep extends StatefulWidget {
-  const _ShimmerSweep({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_ShimmerSweep> createState() => _ShimmerSweepState();
-}
-
-class _ShimmerSweepState extends State<_ShimmerSweep>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return ShaderMask(
-          blendMode: BlendMode.srcATop,
-          shaderCallback: (bounds) {
-            final dx = bounds.width * (_controller.value * 2 - 1);
-            return LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                Colors.transparent,
-                scheme.surfaceContainerHighest.withValues(alpha: 0.85),
-                Colors.transparent,
-              ],
-              stops: const [0.0, 0.5, 1.0],
-              transform: _SlideGradient(dx),
-            ).createShader(bounds);
-          },
-          child: child,
-        );
-      },
-      child: widget.child,
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hasImage) ...[
+            const AppSkeleton(height: 140, width: double.infinity),
+            const VGap(AppSpacing.md),
+          ],
+          const AppSkeleton(height: 18, width: 180),
+          const VGap(AppSpacing.sm),
+          const AppSkeleton(height: 14, width: double.infinity),
+          const VGap(AppSpacing.xs),
+          const AppSkeleton(height: 14, width: 220),
+        ],
+      ),
     );
   }
 }
 
-class _SlideGradient extends GradientTransform {
-  const _SlideGradient(this.dx);
+class ListSkeleton extends StatelessWidget {
+  const ListSkeleton({
+    super.key,
+    this.itemCount = 5,
+    this.hasImage = false,
+    this.padding,
+  });
 
-  final double dx;
-
-  @override
-  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
-    return Matrix4.translationValues(dx, 0, 0);
-  }
-}
-
-/// Opaque, un-tappable loading screen for full-page waits.
-class FullScreenLoader extends StatelessWidget {
-  const FullScreenLoader({super.key, this.message});
-
-  final String? message;
+  final int itemCount;
+  final bool hasImage;
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    return ListView.separated(
+      padding: padding ?? const EdgeInsets.all(AppSpacing.gutter),
+      physics: const NeverScrollableScrollPhysics(),
+      shrinkWrap: true,
+      itemCount: itemCount,
+      separatorBuilder: (_, _) => const VGap(AppSpacing.md),
+      itemBuilder: (_, _) => CardSkeleton(hasImage: hasImage),
+    );
+  }
+}
 
-    return ColoredBox(
-      color: theme.scaffoldBackgroundColor,
-      child: Center(
+class ErrorState extends StatelessWidget {
+  const ErrorState({
+    super.key,
+    this.message,
+    this.title,
+    this.onRetry,
+    this.retryLabel,
+    this.icon,
+  });
+  final String? message;
+  final String? title;
+  final VoidCallback? onRetry;
+  final String? retryLabel;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final t = Translations.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const AppLoader(size: 40),
+            if (icon != null)
+              Icon(icon, size: 40, color: theme.colorScheme.destructive),
+            if (title != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                title!,
+                style: theme.textTheme.h4,
+                textAlign: TextAlign.center,
+              ),
+            ],
             if (message != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                message!,
+                style: theme.textTheme.muted,
+                textAlign: TextAlign.center,
+              ),
+            ],
+            if (onRetry != null) ...[
               const VGap(AppSpacing.md),
-              Text(message!, style: theme.textTheme.bodyMedium),
+              AppButton(
+                isOutlined: true,
+                onPressed: onRetry,
+                child: Text(retryLabel ?? t.common.retry),
+              ),
             ],
           ],
         ),

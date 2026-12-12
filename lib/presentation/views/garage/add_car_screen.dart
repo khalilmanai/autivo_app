@@ -1,14 +1,30 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show TextInputAction;
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../../../app/theme/index.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/api_error_localizer.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/utils/validators.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_scaffold.dart';
+import '../../../core/widgets/app_select.dart';
+import '../../../core/widgets/app_spacing.dart';
+import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/error_feedback.dart';
 import '../../../data/models/car.dart' show CreateCarRequest;
+import '../../../data/models/vin_decode.dart' show VinDecodeResult;
+import '../../../l10n/translations/strings.g.dart';
 import '../../viewmodels/garage_viewmodel.dart';
 import '../catalog/catalog_selection.dart';
-import '../common_view.dart';
 import 'catalog_prefill.dart';
 
 class AddCarScreen extends StatefulWidget {
@@ -20,6 +36,7 @@ class AddCarScreen extends StatefulWidget {
 
 class _AddCarScreenState extends State<AddCarScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _scrollController = ScrollController();
   final _makeController = TextEditingController();
   final _modelController = TextEditingController();
   final _yearController = TextEditingController();
@@ -33,230 +50,96 @@ class _AddCarScreenState extends State<AddCarScreen> {
 
   String _selectedFuelType = 'gasoline';
   String _selectedTransmission = 'manual';
-
-  // Set once the user picks from a dropdown, so a catalog prefill cannot
-  // override a deliberate choice.
   bool _fuelTypeTouched = false;
   bool _transmissionTouched = false;
+  int _currentStep = 0;
   final String _selectedStatus = 'active';
   String? _imagePath;
 
   @override
   void dispose() {
-    _makeController.dispose();
-    _modelController.dispose();
-    _yearController.dispose();
-    _mileageController.dispose();
-    _colorController.dispose();
-    _colorNameController.dispose();
-    _vinController.dispose();
-    _licensePlateController.dispose();
-    _engineController.dispose();
-    _serviceIntervalController.dispose();
+    _scrollController.dispose();
+    for (final c in [
+      _makeController,
+      _modelController,
+      _yearController,
+      _mileageController,
+      _colorController,
+      _colorNameController,
+      _vinController,
+      _licensePlateController,
+      _engineController,
+      _serviceIntervalController,
+    ]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = context.t;
+    final t = Translations.of(context);
     final garageVM = context.watch<GarageViewModel>();
+    final scheme = ShadTheme.of(context).colorScheme;
+    final locale = Localizations.localeOf(context).languageCode;
 
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: Text(t.garage.addCar),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          onPressed: () => context.pop(),
+    return AppScaffold(
+      title: t.garage.addCar,
+      maxContentWidth: AppBreakpoint.formMaxWidth,
+      leading: AppButton(
+        isText: true,
+        width: AppIconSize.hero,
+        height: AppIconSize.hero,
+        onPressed: () => context.pop(),
+        child: const HugeIcon(
+          icon: HugeIcons.strokeRoundedArrowLeft01,
+          size: AppIconSize.md,
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-        child: EntranceFadeSlide(
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          controller: _scrollController,
+          padding: const EdgeInsets.all(AppSpacing.gutter),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildImagePicker(context),
-                const Gap(32),
-                Text(
-                  'Basic Information',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const Gap(16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppTextField(
-                        controller: _makeController,
-                        label: t.garage.make,
-                        hint: 'Toyota',
-                        textInputAction: TextInputAction.next,
-                        validator: (v) =>
-                            Validators.required(v, fieldName: t.garage.make),
-                      ),
-                    ),
-                    const Gap(16),
-                    Expanded(
-                      child: AppTextField(
-                        controller: _modelController,
-                        label: t.garage.model,
-                        hint: 'Camry',
-                        textInputAction: TextInputAction.next,
-                        validator: (v) =>
-                            Validators.required(v, fieldName: t.garage.model),
-                      ),
-                    ),
-                  ],
-                ),
-                const Gap(12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _browseCatalog,
-                    icon: const Icon(Icons.travel_explore_rounded, size: 20),
-                    label: Text(t.garage.browseCatalog),
-                  ),
-                ),
-                const Gap(20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppTextField(
-                        controller: _yearController,
-                        label: t.common.year,
-                        hint: '2024',
-                        keyboardType: TextInputType.number,
-                        textInputAction: TextInputAction.next,
-                        validator: Validators.year,
-                      ),
-                    ),
-                    const Gap(16),
-                    Expanded(
-                      child: _buildSelectField(
-                        label: t.garage.fuelType,
-                        value: _selectedFuelType,
-                        items: FuelTypes.values
-                            .map(
-                              (f) => DropdownMenuItem(
-                                value: f,
-                                child: Text(getFuelTypeLabel(f)),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) => setState(() {
-                          _selectedFuelType = v!;
-                          _fuelTypeTouched = true;
-                        }),
-                      ),
-                    ),
-                  ],
-                ),
-                const Gap(32),
-                Text(
-                  'Technical Details',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const Gap(16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildSelectField(
-                        label: t.common.transmission,
-                        value: _selectedTransmission,
-                        items: ['manual', 'automatic', 'cvt', 'dct']
-                            .map(
-                              (t) => DropdownMenuItem(
-                                value: t,
-                                child: Text(t.capitalize()),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) => setState(() {
-                          _selectedTransmission = v!;
-                          _transmissionTouched = true;
-                        }),
-                      ),
-                    ),
-                    const Gap(16),
-                    Expanded(
-                      child: AppTextField(
-                        controller: _mileageController,
-                        label: t.common.mileage,
-                        hint: '0',
-                        keyboardType: TextInputType.number,
-                        textInputAction: TextInputAction.next,
-                        validator: Validators.mileage,
-                      ),
-                    ),
-                  ],
-                ),
-                const Gap(20),
-                AppTextField(
-                  controller: _vinController,
-                  label: t.garage.vin,
-                  hint: '17-digit VIN',
-                  textInputAction: TextInputAction.next,
-                  validator: Validators.vin,
-                  suffixIcon: IconButton(
-                    icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
-                    onPressed: _scanVin,
-                  ),
-                ),
-                const Gap(20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppTextField(
-                        controller: _licensePlateController,
-                        label: t.garage.licensePlate,
-                        hint: 'ABC-123',
-                        textInputAction: TextInputAction.next,
-                        validator: (v) => Validators.required(
-                          v,
-                          fieldName: t.garage.licensePlate,
+                _stepIndicator(t, scheme),
+                const VGap(AppSpacing.lg),
+                if (_currentStep == 0)
+                  _buildBasicInformation(context, t, scheme, locale)
+                else
+                  _buildTechnicalDetails(context, t, locale),
+                const VGap(AppSpacing.xl),
+                if (_currentStep == 0)
+                  AppPrimaryButton(
+                    label: t.common.next,
+                    onPressed: _showTechnicalDetails,
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppButton(
+                          isOutlined: true,
+                          onPressed: _showBasicInformation,
+                          child: Text(t.common.back),
                         ),
                       ),
-                    ),
-                    const Gap(16),
-                    Expanded(
-                      child: AppTextField(
-                        controller: _serviceIntervalController,
-                        label: 'Interval (km)',
-                        hint: '10000',
-                        keyboardType: TextInputType.number,
-                        textInputAction: TextInputAction.done,
-                        validator: (v) => Validators.positiveNumber(
-                          v,
-                          fieldName: t.garage.serviceInterval,
+                      const HGap(AppSpacing.md),
+                      Expanded(
+                        child: AppPrimaryButton(
+                          label: t.common.save,
+                          onPressed: garageVM.isLoading ? null : _submit,
+                          isLoading: garageVM.isLoading,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const Gap(40),
-                SizedBox(
-                  height: 58,
-                  child: AppButton(
-                    onPressed: garageVM.isLoading ? null : _submit,
-                    isLoading: garageVM.isLoading,
-                    child: Text(
-                      t.common.save,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                      ),
-                    ),
+                    ],
                   ),
-                ),
                 ErrorFeedback(error: garageVM.error),
-                const Gap(40),
+                const VGap(AppSpacing.xl),
               ],
             ),
           ),
@@ -265,48 +148,363 @@ class _AddCarScreenState extends State<AddCarScreen> {
     );
   }
 
-  Widget _buildImagePicker(BuildContext context) {
-    final theme = Theme.of(context);
+  Widget _stepIndicator(Translations t, ShadColorScheme scheme) {
+    final title = _currentStep == 0
+        ? t.common.basicInformation
+        : t.common.technicalDetails;
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: ShadTheme.of(
+                    context,
+                  ).textTheme.large.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              Text(
+                '${_currentStep + 1} / 2',
+                style: ShadTheme.of(
+                  context,
+                ).textTheme.muted.copyWith(color: scheme.mutedForeground),
+              ),
+            ],
+          ),
+          const VGap(AppSpacing.sm),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: AppSpacing.xxs,
+                    color: scheme.primary,
+                  ),
+                ),
+                const HGap(AppSpacing.xxs),
+                Expanded(
+                  child: Container(
+                    height: AppSpacing.xxs,
+                    color: _currentStep == 1 ? scheme.primary : scheme.border,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBasicInformation(
+    BuildContext context,
+    Translations t,
+    ShadColorScheme scheme,
+    String locale,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildImagePicker(
+          context,
+          scheme,
+        ).animate().fadeIn(duration: 240.ms).slideY(begin: .04, end: 0),
+        const VGap(AppSpacing.lg),
+        _section(t.common.basicInformation),
+        AppCard(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _responsivePair(
+                context,
+                first: AppTextField(
+                  controller: _makeController,
+                  label: t.garage.make,
+                  hint: 'Toyota',
+                  textInputAction: TextInputAction.next,
+                  validator: (v) =>
+                      Validators.required(v, fieldName: t.garage.make),
+                ),
+                second: AppTextField(
+                  controller: _modelController,
+                  label: t.garage.model,
+                  hint: 'Camry',
+                  textInputAction: TextInputAction.next,
+                  validator: (v) =>
+                      Validators.required(v, fieldName: t.garage.model),
+                ),
+              ),
+              const VGap(AppSpacing.sm),
+              AppButton(
+                isOutlined: true,
+                height: AppIconSize.hero,
+                onPressed: _browseCatalog,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const HugeIcon(
+                      icon: HugeIcons.strokeRoundedBookOpen01,
+                      size: AppIconSize.sm,
+                    ),
+                    const HGap(AppSpacing.xs),
+                    Text(t.garage.browseCatalog),
+                  ],
+                ),
+              ),
+              const VGap(AppSpacing.md),
+              _responsivePair(
+                context,
+                first: AppTextField(
+                  controller: _yearController,
+                  label: t.common.year,
+                  hint: '2024',
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
+                  validator: Validators.year,
+                ),
+                second: LabeledSelect<String>(
+                  label: t.garage.fuelType,
+                  value: _selectedFuelType,
+                  items: [
+                    for (final v in FuelTypes.values)
+                      (v, getFuelTypeLabel(v, locale: locale)),
+                  ],
+                  onChanged: (v) => setState(() {
+                    _selectedFuelType = v;
+                    _fuelTypeTouched = true;
+                  }),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTechnicalDetails(
+    BuildContext context,
+    Translations t,
+    String locale,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _section(t.common.technicalDetails),
+        AppCard(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _responsivePair(
+                context,
+                first: LabeledSelect<String>(
+                  label: t.common.transmission,
+                  value: _selectedTransmission,
+                  items: [
+                    for (final v in const ['manual', 'automatic', 'cvt', 'dct'])
+                      (v, getTransmissionLabel(v, locale: locale)),
+                  ],
+                  onChanged: (v) => setState(() {
+                    _selectedTransmission = v;
+                    _transmissionTouched = true;
+                  }),
+                ),
+                second: AppTextField(
+                  controller: _mileageController,
+                  label: t.common.mileage,
+                  hint: '0',
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
+                  validator: Validators.mileage,
+                ),
+              ),
+              const VGap(AppSpacing.md),
+              AppTextField(
+                controller: _engineController,
+                label: t.catalog.engine,
+                hint: '2.0L Turbo',
+                textInputAction: TextInputAction.next,
+              ),
+              const VGap(AppSpacing.md),
+              _responsivePair(
+                context,
+                first: AppTextField(
+                  controller: _colorNameController,
+                  label: t.common.colorName,
+                  hint: t.garage.colorNameHint,
+                  textInputAction: TextInputAction.next,
+                ),
+                second: AppTextField(
+                  controller: _colorController,
+                  label: t.common.colorCode,
+                  hint: '#1A2B3C',
+                  textInputAction: TextInputAction.next,
+                ),
+              ),
+              const VGap(AppSpacing.md),
+              AppTextField(
+                controller: _vinController,
+                label: t.garage.vin,
+                hint: t.garage.vinHint,
+                textInputAction: TextInputAction.next,
+                validator: Validators.vin,
+                suffixIcon: AppButton(
+                  isText: true,
+                  width: AppSpacing.huge,
+                  height: AppSpacing.huge,
+                  onPressed: _scanVin,
+                  child: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedQrCode,
+                    size: AppIconSize.sm,
+                  ),
+                ),
+              ),
+              const VGap(AppSpacing.md),
+              _responsivePair(
+                context,
+                first: AppTextField(
+                  controller: _licensePlateController,
+                  label: t.garage.licensePlate,
+                  hint: 'ABC-123',
+                  textInputAction: TextInputAction.next,
+                  validator: (v) =>
+                      Validators.required(v, fieldName: t.garage.licensePlate),
+                ),
+                second: AppTextField(
+                  controller: _serviceIntervalController,
+                  label: t.garage.serviceInterval,
+                  hint: '10000',
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
+                  validator: (v) => Validators.positiveNumber(
+                    v,
+                    fieldName: t.garage.serviceInterval,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showTechnicalDetails() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _currentStep = 1);
+    _scrollToTop();
+  }
+
+  void _showBasicInformation() {
+    FocusScope.of(context).unfocus();
+    setState(() => _currentStep = 0);
+    _scrollToTop();
+  }
+
+  void _scrollToTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    });
+  }
+
+  Widget _section(String title) => SectionHeader(title: title);
+
+  Widget _responsivePair(
+    BuildContext context, {
+    required Widget first,
+    required Widget second,
+  }) {
+    final width = MediaQuery.sizeOf(context).width - (AppSpacing.gutter * 2);
+    if (width >= 440) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: first),
+          const HGap(AppSpacing.md),
+          Expanded(child: second),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [first, const VGap(AppSpacing.md), second],
+    );
+  }
+
+  Widget _buildImagePicker(BuildContext context, ShadColorScheme scheme) {
+    final tt = ShadTheme.of(context).textTheme;
+    final availableWidth =
+        MediaQuery.sizeOf(context).width - (AppSpacing.gutter * 2);
+    final pickerHeight = (availableWidth * 9 / 16).clamp(180.0, 240.0);
     return GestureDetector(
       onTap: _pickImage,
       child: Container(
-        height: 200,
+        height: pickerHeight,
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest.withValues(
-            alpha: 0.5,
-          ),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: theme.colorScheme.outline, width: 1.5),
+          color: scheme.muted.withValues(alpha: .35),
+          borderRadius: BorderRadius.circular(AppRadius.sheet),
+          border: Border.all(color: scheme.border),
         ),
         child: _imagePath != null
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(28),
-                child: Image.file(
-                  File(_imagePath!),
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                ),
+            ? Stack(
+                fit: StackFit.expand,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.sheet),
+                    child: Image.file(
+                      File(_imagePath!),
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  Positioned(
+                    right: AppSpacing.sm,
+                    bottom: AppSpacing.sm,
+                    child: AppButton(
+                      isOutlined: true,
+                      width: AppIconSize.hero,
+                      height: AppIconSize.hero,
+                      onPressed: _pickImage,
+                      borderRadius: AppRadius.button,
+                      child: const HugeIcon(
+                        icon: HugeIcons.strokeRoundedCamera01,
+                        size: AppIconSize.sm,
+                      ),
+                    ),
+                  ),
+                ],
               )
             : Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    width: AppSpacing.giant,
+                    height: AppSpacing.giant,
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
+                      color: scheme.primary.withValues(alpha: .12),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
                     ),
-                    child: Icon(
-                      Icons.add_a_photo_rounded,
-                      size: 32,
-                      color: theme.colorScheme.primary,
+                    child: Center(
+                      child: HugeIcon(
+                        icon: HugeIcons.strokeRoundedCamera01,
+                        color: scheme.primary,
+                      ),
                     ),
                   ),
-                  const Gap(12),
+                  const VGap(AppSpacing.sm),
                   Text(
-                    'Add Vehicle Photo',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: theme.colorScheme.primary,
+                    Translations.of(context).common.addVehiclePhoto,
+                    style: tt.small.copyWith(
+                      color: scheme.primary,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -316,56 +514,52 @@ class _AddCarScreenState extends State<AddCarScreen> {
     );
   }
 
-  Widget _buildSelectField({
-    required String label,
-    required String value,
-    required List<DropdownMenuItem<String>> items,
-    required ValueChanged<String?> onChanged,
-  }) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(
-            label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        DropdownButtonFormField<String>(
-          initialValue: value,
-          items: items,
-          onChanged: onChanged,
-          icon: const Icon(Icons.keyboard_arrow_down_rounded),
-          decoration: const InputDecoration(
-            contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          ),
-        ),
-      ],
-    );
-  }
-
   Future<void> _pickImage() async {
-    final XFile? image = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-    );
-    if (image != null) {
-      setState(() => _imagePath = image.path);
-    }
+    final image = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (image != null) setState(() => _imagePath = image.path);
   }
 
   Future<void> _scanVin() async {
-    final vin = await context.push<String>('/garage/vin-decode');
-    // The decode screen returns the resolved VIN; prefill it if the user
-    // navigated back without having typed it.
-    if (!mounted || vin == null || vin.isEmpty) return;
-    if (_vinController.text.trim().isEmpty) {
-      _vinController.text = vin;
+    final result = await context.push<Object?>('/garage/vin-decode');
+    if (!mounted || result == null) return;
+    if (result is VinDecodeResult) {
+      _applyVinDecode(result);
+      return;
     }
+    if (result is String &&
+        result.isNotEmpty &&
+        _vinController.text.trim().isEmpty) {
+      _vinController.text = result;
+    }
+  }
+
+  void _applyVinDecode(VinDecodeResult result) {
+    setState(() {
+      void fill(TextEditingController c, String v) {
+        if (c.text.trim().isEmpty && v.trim().isNotEmpty) c.text = v.trim();
+      }
+
+      fill(_vinController, result.vin);
+      fill(_makeController, result.make);
+      fill(_modelController, result.model);
+      if (_yearController.text.trim().isEmpty && result.year > 0) {
+        _yearController.text = result.year.toString();
+      }
+      final engine = [
+        result.engineCylinders,
+        result.engineHP,
+        result.engineDisplacementL.isNotEmpty
+            ? '${result.engineDisplacementL}L'
+            : '',
+      ].where((s) => s.isNotEmpty).join(' • ');
+      fill(_engineController, engine);
+      final fuel = normalizeFuelType(
+        result.fuelType.isNotEmpty ? result.fuelType : result.fuelLabel,
+      );
+      if (!_fuelTypeTouched && fuel != null) _selectedFuelType = fuel;
+      final trans = normalizeTransmission(result.transmission);
+      if (!_transmissionTouched && trans != null) _selectedTransmission = trans;
+    });
   }
 
   Future<void> _browseCatalog() async {
@@ -373,7 +567,6 @@ class _AddCarScreenState extends State<AddCarScreen> {
       '/catalog/picker',
     );
     if (!mounted || selection == null) return;
-
     final prefill = computeCarPrefill(
       selection: selection,
       currentMake: _makeController.text,
@@ -385,20 +578,16 @@ class _AddCarScreenState extends State<AddCarScreen> {
       fuelTypeLocked: _fuelTypeTouched,
       transmissionLocked: _transmissionTouched,
     );
-
     setState(() {
-      void fill(TextEditingController controller, String? value) {
-        if (value != null) controller.text = value;
+      void fill(TextEditingController c, String? v) {
+        if (v != null) c.text = v;
       }
 
       fill(_makeController, prefill.make);
       fill(_modelController, prefill.model);
       fill(_yearController, prefill.year);
       fill(_engineController, prefill.engine);
-
-      if (prefill.fuelType != null) {
-        _selectedFuelType = prefill.fuelType!;
-      }
+      if (prefill.fuelType != null) _selectedFuelType = prefill.fuelType!;
       if (prefill.transmission != null) {
         _selectedTransmission = prefill.transmission!;
       }
@@ -407,21 +596,15 @@ class _AddCarScreenState extends State<AddCarScreen> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-
     final vm = context.read<GarageViewModel>();
     if (vm.isLoading) return;
-
     final request = CreateCarRequest(
       make: _makeController.text.trim(),
       model: _modelController.text.trim(),
-      // `tryParse` + fallback: `int.parse` threw an uncaught FormatException
-      // on an empty or non-numeric year field.
       year: int.tryParse(_yearController.text.trim()) ?? DateTime.now().year,
       fuelType: _selectedFuelType,
       transmission: _selectedTransmission,
       mileage: int.tryParse(_mileageController.text.trim()) ?? 0,
-      // These fields are non-nullable on the request, so an empty field is
-      // sent as an empty string rather than dropped.
       color: _colorController.text.trim(),
       colorName: _colorNameController.text.trim(),
       vin: _vinController.text.trim().toUpperCase(),
@@ -432,19 +615,18 @@ class _AddCarScreenState extends State<AddCarScreen> {
       serviceInterval:
           int.tryParse(_serviceIntervalController.text.trim()) ?? 10000,
     );
-
     final success = await vm.createCar(request);
-
     if (!mounted) return;
-
     if (success) {
       context.pop();
     } else {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(vm.error?.message ?? context.t.common.error)),
-        );
+      ShadToaster.of(context).show(
+        ShadToast.destructive(
+          description: Text(
+            localizeApiException(vm.error, Translations.of(context)),
+          ),
+        ),
+      );
     }
   }
 }

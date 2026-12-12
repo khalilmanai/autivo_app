@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../core/network/api_exception.dart';
 import '../../data/models/catalog.dart';
