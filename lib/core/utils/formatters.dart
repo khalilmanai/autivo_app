@@ -3,33 +3,38 @@ import 'package:intl/intl.dart';
 
 import '../../app/theme/racing_theme.dart';
 import '../constants/app_constants.dart';
+import '../storage/prefs_service.dart';
+
+String _resolvedLocale(String? locale) =>
+    (locale ?? PrefsService.getLanguage() ?? 'en').split(RegExp('[-_]')).first;
 
 String formatDate(DateTime date, {String? locale}) {
-  final format = DateFormat.yMMMd(locale);
+  final format = DateFormat.yMMMd(_resolvedLocale(locale));
   return format.format(date);
 }
 
 String formatDateTime(DateTime date, {String? locale}) {
-  final format = DateFormat.yMMMd(locale).add_jm();
+  final format = DateFormat.yMMMd(_resolvedLocale(locale)).add_jm();
   return format.format(date);
 }
 
 String formatShortDate(DateTime date, {String? locale}) {
-  final format = DateFormat.yMd(locale);
+  final format = DateFormat.yMd(_resolvedLocale(locale));
   return format.format(date);
 }
 
 String formatCurrency(num amount, {String? currencyCode, String? locale}) {
+  final resolvedCurrency = currencyCode ?? PrefsService.getCurrency() ?? 'TND';
   final format = NumberFormat.currency(
-    locale: locale,
-    symbol: currencyCode ?? 'TND',
+    locale: _resolvedLocale(locale),
+    symbol: resolvedCurrency,
     decimalDigits: 2,
   );
   return format.format(amount);
 }
 
 String formatNumber(num value, {String? locale}) {
-  final format = NumberFormat.compact(locale: locale);
+  final format = NumberFormat.compact(locale: _resolvedLocale(locale));
   return format.format(value);
 }
 
@@ -39,9 +44,12 @@ String formatMileage(
   String? distanceUnit,
   bool compact = false,
 }) {
-  final isMiles = distanceUnit == 'mi';
+  final isMiles = (distanceUnit ?? PrefsService.getDistanceUnit()) == 'mi';
   final value = isMiles ? (km / 1.60934).round() : km;
-  final formatted = compact ? formatCompactNumber(value) : '$value';
+  final resolvedLocale = _resolvedLocale(locale);
+  final formatted = compact
+      ? NumberFormat.compact(locale: resolvedLocale).format(value)
+      : NumberFormat.decimalPattern(resolvedLocale).format(value);
   return '$formatted ${isMiles ? 'mi' : 'km'}';
 }
 
@@ -63,25 +71,31 @@ String formatCompactNumber(int value) {
 }
 
 String getStatusLabel(String status, {String? locale}) {
+  final resolvedLocale = _resolvedLocale(locale);
   switch (status) {
     case 'active':
-      return locale == 'ar' ? 'نشط' : (locale == 'fr' ? 'Actif' : 'Active');
+      return resolvedLocale == 'ar'
+          ? 'نشط'
+          : (resolvedLocale == 'fr' ? 'Actif' : 'Active');
     case 'maintenance':
-      return locale == 'ar'
+      return resolvedLocale == 'ar'
           ? 'صيانة مطلوبة'
-          : (locale == 'fr' ? 'Maintenance requise' : 'Maintenance Due');
+          : (resolvedLocale == 'fr'
+                ? 'Maintenance requise'
+                : 'Maintenance Due');
     case 'inactive':
-      return locale == 'ar'
+      return resolvedLocale == 'ar'
           ? 'غير نشط'
-          : (locale == 'fr' ? 'Inactif' : 'Inactive');
+          : (resolvedLocale == 'fr' ? 'Inactif' : 'Inactive');
     default:
       return status;
   }
 }
 
 String getFuelTypeLabel(String fuelType, {String? locale}) {
+  final resolvedLocale = _resolvedLocale(locale);
   final labels = FuelTypes.labels;
-  if (locale == 'ar') {
+  if (resolvedLocale == 'ar') {
     const arLabels = {
       'gasoline': 'بنزين',
       'diesel': 'ديزل',
@@ -91,7 +105,7 @@ String getFuelTypeLabel(String fuelType, {String? locale}) {
     };
     return arLabels[fuelType] ?? fuelType;
   }
-  if (locale == 'fr') {
+  if (resolvedLocale == 'fr') {
     const frLabels = {
       'gasoline': 'Essence',
       'diesel': 'Diesel',
@@ -105,6 +119,7 @@ String getFuelTypeLabel(String fuelType, {String? locale}) {
 }
 
 String getTransmissionLabel(String transmission, {String? locale}) {
+  final resolvedLocale = _resolvedLocale(locale);
   const enLabels = {
     'manual': 'Manual',
     'automatic': 'Automatic',
@@ -123,14 +138,15 @@ String getTransmissionLabel(String transmission, {String? locale}) {
     'cvt': 'CVT',
     'dct': 'DCT',
   };
-  final labels = locale == 'ar'
+  final labels = resolvedLocale == 'ar'
       ? arLabels
-      : (locale == 'fr' ? frLabels : enLabels);
+      : (resolvedLocale == 'fr' ? frLabels : enLabels);
   return labels[transmission] ?? transmission.capitalize();
 }
 
 String getPartStatusLabel(String status, {String? locale}) {
-  if (locale == 'ar') {
+  final resolvedLocale = _resolvedLocale(locale);
+  if (resolvedLocale == 'ar') {
     const arLabels = {
       'original': 'أصلي',
       'replaced': 'مستبدل',
@@ -140,7 +156,7 @@ String getPartStatusLabel(String status, {String? locale}) {
     };
     return arLabels[status] ?? status;
   }
-  if (locale == 'fr') {
+  if (resolvedLocale == 'fr') {
     const frLabels = {
       'original': 'Origine',
       'replaced': 'Remplacé',
@@ -154,7 +170,8 @@ String getPartStatusLabel(String status, {String? locale}) {
 }
 
 String getMaintenanceTypeLabel(String type, {String? locale}) {
-  if (locale == 'ar') {
+  final resolvedLocale = _resolvedLocale(locale);
+  if (resolvedLocale == 'ar') {
     const arLabels = {
       'maintenance': 'صيانة',
       'repair': 'إصلاح',
@@ -170,7 +187,7 @@ String getMaintenanceTypeLabel(String type, {String? locale}) {
     };
     return arLabels[type] ?? type;
   }
-  if (locale == 'fr') {
+  if (resolvedLocale == 'fr') {
     const frLabels = {
       'maintenance': 'Maintenance',
       'repair': 'Réparation',
@@ -190,7 +207,8 @@ String getMaintenanceTypeLabel(String type, {String? locale}) {
 }
 
 String getPartLabel(String partId, {String? locale}) {
-  if (locale == 'ar') {
+  final resolvedLocale = _resolvedLocale(locale);
+  if (resolvedLocale == 'ar') {
     const arLabels = {
       'engine': 'المحرك',
       'battery': 'البطارية',
@@ -225,7 +243,7 @@ String getPartLabel(String partId, {String? locale}) {
     };
     return arLabels[partId] ?? partId;
   }
-  if (locale == 'fr') {
+  if (resolvedLocale == 'fr') {
     const frLabels = {
       'engine': 'Moteur',
       'battery': 'Batterie',
@@ -288,18 +306,25 @@ int calculateHealthScore(List<Map<String, dynamic>> parts) {
 }
 
 String getHealthLabel(int score, {String? locale}) {
+  final resolvedLocale = _resolvedLocale(locale);
   if (score >= 90) {
-    return locale == 'ar'
+    return resolvedLocale == 'ar'
         ? 'ممتاز'
-        : (locale == 'fr' ? 'Excellent' : 'Excellent');
+        : (resolvedLocale == 'fr' ? 'Excellent' : 'Excellent');
   }
   if (score >= 75) {
-    return locale == 'ar' ? 'جيد' : (locale == 'fr' ? 'Bon' : 'Good');
+    return resolvedLocale == 'ar'
+        ? 'جيد'
+        : (resolvedLocale == 'fr' ? 'Bon' : 'Good');
   }
   if (score >= 50) {
-    return locale == 'ar' ? 'مقبول' : (locale == 'fr' ? 'Moyen' : 'Fair');
+    return resolvedLocale == 'ar'
+        ? 'مقبول'
+        : (resolvedLocale == 'fr' ? 'Moyen' : 'Fair');
   }
-  return locale == 'ar' ? 'ضعيف' : (locale == 'fr' ? 'Mauvais' : 'Poor');
+  return resolvedLocale == 'ar'
+      ? 'ضعيف'
+      : (resolvedLocale == 'fr' ? 'Mauvais' : 'Poor');
 }
 
 Color getHealthColor(int score) {

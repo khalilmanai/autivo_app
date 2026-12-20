@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/widgets.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -30,8 +30,8 @@ class AppSearchField extends StatefulWidget {
 }
 
 class _AppSearchFieldState extends State<AppSearchField> {
-  late final TextEditingController _controller;
-  late final bool _ownsController;
+  late TextEditingController _controller;
+  late bool _ownsController;
 
   @override
   void initState() {
@@ -47,7 +47,9 @@ class _AppSearchFieldState extends State<AppSearchField> {
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller?.removeListener(_onChanged);
       if (_ownsController) _controller.dispose();
-      // Re-init simple case: not expected in current app.
+      _ownsController = widget.controller == null;
+      _controller = widget.controller ?? TextEditingController();
+      _controller.addListener(_onChanged);
     }
   }
 
@@ -63,35 +65,22 @@ class _AppSearchFieldState extends State<AppSearchField> {
   @override
   Widget build(BuildContext context) {
     final scheme = ShadTheme.of(context).colorScheme;
-    final theme = CupertinoTheme.of(context);
-    return CupertinoTextField(
+    return ShadInput(
       controller: _controller,
-      placeholder: widget.hint,
+      placeholder: Text(widget.hint),
       enabled: widget.enabled,
       autofocus: widget.autofocus,
-      decoration: BoxDecoration(
-        color: scheme.card,
-        border: Border.all(color: scheme.border),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      style: theme.textTheme.textStyle.copyWith(color: scheme.foreground),
-      placeholderStyle: theme.textTheme.textStyle.copyWith(
-        color: scheme.mutedForeground,
-      ),
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      cursorColor: scheme.primary,
-      prefix: Padding(
-        padding: const EdgeInsetsDirectional.only(
-          start: AppSpacing.sm,
-          end: AppSpacing.xs,
-        ),
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      leading: Padding(
+        padding: const EdgeInsetsDirectional.only(start: AppSpacing.sm, end: AppSpacing.xs),
         child: HugeIcon(
           icon: HugeIcons.strokeRoundedSearch01,
           size: AppIconSize.sm,
           color: scheme.mutedForeground,
         ),
       ),
-      suffix: _controller.text.isEmpty
+      trailing: _controller.text.isEmpty
           ? null
           : Padding(
               padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
@@ -114,8 +103,6 @@ class _AppSearchFieldState extends State<AppSearchField> {
                 ),
               ),
             ),
-      onChanged: widget.onChanged,
-      onSubmitted: widget.onSubmitted,
     );
   }
 }

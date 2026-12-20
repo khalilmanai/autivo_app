@@ -12,6 +12,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_spacing.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/curved_background.dart';
+import '../../../core/widgets/dashboard_widgets.dart';
 import '../../../core/widgets/error_feedback.dart';
 import '../../../l10n/translations/strings.g.dart';
 import '../../viewmodels/auth_viewmodel.dart';
@@ -27,7 +28,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _emailController = TextEditingController();
 
   @override
-  void dispose() { _emailController.dispose(); super.dispose(); }
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,35 +42,98 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
     return ColoredBox(
       color: scheme.background,
-      child: CurvedBackground(enableAnimation: false, child: SafeArea(child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.gutter),
-        child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppBreakpoint.formMaxWidth), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Align(alignment: AlignmentDirectional.centerStart, child: AppButton(
-            isText: true,
-            width: AppIconSize.hero,
-            height: AppIconSize.hero,
-            onPressed: () => context.pop(),
-            child: const HugeIcon(icon: HugeIcons.strokeRoundedArrowLeft01, size: AppIconSize.md),
-          )).animate().fadeIn(),
-          const VGap(AppSpacing.md),
-          Container(width: 64, height: 64, decoration: BoxDecoration(color: scheme.primary.withValues(alpha: .12), borderRadius: BorderRadius.circular(AppRadius.lg)), child: Center(child: HugeIcon(icon: HugeIcons.strokeRoundedLockKey, size: AppIconSize.xl, color: scheme.primary))).animate(delay: 40.ms).fadeIn().scale(begin: const Offset(.95,.95), end: const Offset(1,1)),
-          const VGap(AppSpacing.lg),
-          Text(t.auth.resetPassword, style: tt.h2.copyWith(fontWeight: FontWeight.w800)).animate(delay: 60.ms).fadeIn(),
-          const VGap(AppSpacing.xs),
-          Text(t.auth.forgotPasswordSubtitle, style: tt.muted).animate(delay: 80.ms).fadeIn(),
-          const VGap(AppSpacing.xl),
-          AppCard(padding: const EdgeInsets.all(AppSpacing.lg), child: Form(key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AppTextField(controller: _emailController, label: t.auth.email, keyboardType: TextInputType.emailAddress, textInputAction: TextInputAction.done, validator: Validators.email, prefixIcon: const Padding(padding: EdgeInsets.only(left: AppSpacing.sm, right: AppSpacing.xs), child: HugeIcon(icon: HugeIcons.strokeRoundedMail01, size: AppIconSize.sm)), onSubmitted: (_) => _submit()),
-            const VGap(AppSpacing.lg),
-            AppPrimaryButton(
-              label: t.auth.sendResetLink,
-              onPressed: authVM.isLoading ? null : _submit,
-              isLoading: authVM.isLoading,
+      child: CurvedBackground(
+        enableAnimation: false,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.gutter),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppBreakpoint.formMaxWidth,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: AppButton(
+                        isText: true,
+                        width: AppIconSize.hero,
+                        height: AppIconSize.hero,
+                        onPressed: () => context.pop(),
+                        child: const HugeIcon(
+                          icon: HugeIcons.strokeRoundedArrowLeft01,
+                          size: AppIconSize.md,
+                        ),
+                      ),
+                    ),
+                    const VGap(AppSpacing.md),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: IconBadge(
+                        size: 56,
+                        color: scheme.primary,
+                        iconWidget: HugeIcon(
+                          icon: HugeIcons.strokeRoundedLockKey,
+                          size: AppIconSize.xl,
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ),
+                    const VGap(AppSpacing.lg),
+                    Text(
+                      t.auth.resetPassword,
+                      style: tt.h2.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const VGap(AppSpacing.xs),
+                    Text(t.auth.forgotPasswordSubtitle, style: tt.muted),
+                    const VGap(AppSpacing.xl),
+                    AppCard(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AppTextField(
+                              controller: _emailController,
+                              label: t.auth.email,
+                              hint: 'you@example.com',
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.done,
+                              validator: Validators.email,
+                              prefixIcon: Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  start: AppSpacing.sm,
+                                  end: AppSpacing.xs,
+                                ),
+                                child: HugeIcon(
+                                  icon: HugeIcons.strokeRoundedMail01,
+                                  size: AppIconSize.sm,
+                                  color: scheme.mutedForeground,
+                                ),
+                              ),
+                              onSubmitted: (_) => _submit(),
+                            ),
+                            const VGap(AppSpacing.lg),
+                            AppPrimaryButton(
+                              label: t.auth.sendResetLink,
+                              onPressed: authVM.isLoading ? null : _submit,
+                              isLoading: authVM.isLoading,
+                            ),
+                            ErrorFeedback(error: authVM.error),
+                          ],
+                        ),
+                      ),
+                    ).animate().fadeIn(duration: 240.ms).slideY(begin: .04, end: 0),
+                  ],
+                ),
+              ),
             ),
-            ErrorFeedback(error: authVM.error),
-          ]))).animate(delay: 120.ms).fadeIn().slideY(begin: .05, end: 0),
-        ]))),
-      ))),
+          ),
+        ),
+      ),
     );
   }
 

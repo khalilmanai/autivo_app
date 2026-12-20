@@ -2,7 +2,7 @@ import 'package:autivo/app/theme/index.dart';
 import 'package:autivo/core/widgets/app_button.dart';
 import 'package:autivo/core/widgets/app_search_field.dart';
 import 'package:autivo/core/widgets/app_text_field.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -34,26 +34,23 @@ void main() {
       ),
     );
 
-    final inputs = find.byType(CupertinoTextFormFieldRow);
+    final inputs = find.byType(ShadInputFormField);
     expect(inputs, findsNWidgets(2));
-    expect(find.byType(CupertinoTextField), findsNWidgets(3));
+    expect(find.byType(EditableText), findsNWidgets(3));
     expect(find.byType(HugeIcon), findsOneWidget);
     final heights = [
       for (var index = 0; index < inputs.evaluate().length; index++)
         tester.getSize(inputs.at(index)).height,
     ];
     expect(heights.toSet(), hasLength(1));
-    expect(heights.first, greaterThanOrEqualTo(AppSpacing.compactInputHeight));
+    expect(heights.first, greaterThanOrEqualTo(AppSpacing.buttonHeight));
 
     expect(find.text('••••••••'), findsOneWidget);
     final passwordInput = find.descendant(
       of: inputs.at(1),
-      matching: find.byType(CupertinoTextField),
+      matching: find.byType(EditableText),
     );
-    expect(
-      tester.widget<CupertinoTextField>(passwordInput).obscureText,
-      isTrue,
-    );
+    expect(tester.widget<EditableText>(passwordInput).obscureText, isTrue);
   });
 
   testWidgets('search field uses vector icons and clears its query', (
@@ -84,7 +81,7 @@ void main() {
       HugeIcons.strokeRoundedSearch01,
     );
 
-    await tester.enterText(find.byType(CupertinoTextField), 'Toyota');
+    await tester.enterText(find.byType(EditableText), 'Toyota');
     await tester.pump();
     expect(find.byType(HugeIcon), findsNWidgets(2));
     expect(
@@ -126,14 +123,14 @@ void main() {
     );
 
     final input = find.descendant(
-      of: find.byType(CupertinoTextFormFieldRow),
-      matching: find.byType(CupertinoTextField),
+      of: find.byType(ShadInputFormField),
+      matching: find.byType(EditableText),
     );
-    expect(tester.widget<CupertinoTextField>(input).obscureText, isTrue);
+    expect(tester.widget<EditableText>(input).obscureText, isTrue);
 
     await tester.tap(find.byKey(const Key('password-visibility')));
     await tester.pump();
 
-    expect(tester.widget<CupertinoTextField>(input).obscureText, isFalse);
+    expect(tester.widget<EditableText>(input).obscureText, isFalse);
   });
 }

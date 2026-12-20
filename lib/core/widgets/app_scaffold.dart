@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -73,59 +71,53 @@ class AppScaffold extends StatelessWidget {
             (actions?.isNotEmpty ?? false))) {
       resolvedHeader =
           header ??
-          ClipRect(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: (backgroundColor ?? scheme.background).withValues(
-                    alpha: 0.94,
-                  ),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: scheme.border.withValues(alpha: 0.65),
-                    ),
-                  ),
+          Container(
+            decoration: BoxDecoration(
+              color: backgroundColor ?? scheme.background,
+              border: Border(
+                bottom: BorderSide(
+                  color: scheme.border.withValues(alpha: 0.55),
                 ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.gutter,
-                  vertical: AppSpacing.xs,
-                ),
-                child: SizedBox(
-                  height: AppSpacing.huge,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      if (title != null)
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: titleInset),
-                          child: Text(
-                            title!,
-                            style: tt.large.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: scheme.foreground,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                          ),
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.gutter,
+              vertical: AppSpacing.xs,
+            ),
+            child: SizedBox(
+              height: AppSpacing.huge + AppSpacing.xxs,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (title != null)
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: titleInset),
+                      child: Text(
+                        title!,
+                        style: tt.large.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: scheme.foreground,
+                          letterSpacing: -0.2,
                         ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          leading ?? const SizedBox(width: AppSpacing.giant),
-                          if (actions?.isNotEmpty ?? false)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: actions!,
-                            )
-                          else
-                            const SizedBox(width: AppSpacing.giant),
-                        ],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
                       ),
+                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      leading ?? const SizedBox(width: AppSpacing.giant),
+                      if (actions?.isNotEmpty ?? false)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: actions!,
+                        )
+                      else
+                        const SizedBox(width: AppSpacing.giant),
                     ],
                   ),
-                ),
+                ],
               ),
             ),
           );

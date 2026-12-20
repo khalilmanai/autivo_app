@@ -45,55 +45,88 @@ class MainShell extends StatelessWidget {
     final active = _tabFor(location);
     final bg = ShadTheme.of(context).colorScheme.background;
 
-    return ColoredBox(
-      color: bg,
-      child: Column(
-        children: [
-          Expanded(child: child),
-          SafeArea(
-            top: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: AppBreakpoint.navMaxWidth),
-                child: CurvedNavigationBar(
-                  currentIndex: active.index,
-                  onTap: (index) {
-                    final target = ShellTab.values[index];
-                    if (target != active) context.go(target.location);
-                  },
-                  destinations: [
-                CurvedNavigationDestination(
-                  icon: const HugeIcon(icon: HugeIcons.strokeRoundedCar01),
-                  selectedIcon: const HugeIcon(icon: HugeIcons.strokeRoundedCar01),
-                  label: t.garage.garage,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : MediaQuery.sizeOf(context).height;
+
+        return SizedBox(
+          height: height,
+          child: ColoredBox(
+            color: bg,
+            child: Column(
+              children: [
+                Expanded(child: child),
+                SafeArea(
+                  top: false,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AppBreakpoint.navMaxWidth,
+                      ),
+                      child: CurvedNavigationBar(
+                        currentIndex: active.index,
+                        onTap: (index) {
+                          final target = ShellTab.values[index];
+                          if (target != active) context.go(target.location);
+                        },
+                        destinations: [
+                          CurvedNavigationDestination(
+                            icon: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedCar01,
+                            ),
+                            selectedIcon: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedCar01,
+                            ),
+                            label: t.garage.garage,
+                          ),
+                          CurvedNavigationDestination(
+                            icon: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedWrench01,
+                            ),
+                            selectedIcon: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedWrench01,
+                            ),
+                            label: t.services.services,
+                          ),
+                          CurvedNavigationDestination(
+                            icon: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedHealth,
+                            ),
+                            selectedIcon: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedHealth,
+                            ),
+                            label: t.common.health,
+                          ),
+                          CurvedNavigationDestination(
+                            icon: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedBookOpen01,
+                            ),
+                            selectedIcon: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedBookOpen01,
+                            ),
+                            label: t.catalog.catalog,
+                          ),
+                          CurvedNavigationDestination(
+                            icon: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedUser,
+                            ),
+                            selectedIcon: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedUser,
+                            ),
+                            label: t.profile.profile,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-                CurvedNavigationDestination(
-                  icon: const HugeIcon(icon: HugeIcons.strokeRoundedWrench01),
-                  selectedIcon: const HugeIcon(icon: HugeIcons.strokeRoundedWrench01),
-                  label: t.services.services,
-                ),
-                CurvedNavigationDestination(
-                  icon: const HugeIcon(icon: HugeIcons.strokeRoundedHealth),
-                  selectedIcon: const HugeIcon(icon: HugeIcons.strokeRoundedHealth),
-                  label: t.common.health,
-                ),
-                CurvedNavigationDestination(
-                  icon: const HugeIcon(icon: HugeIcons.strokeRoundedBookOpen01),
-                  selectedIcon: const HugeIcon(icon: HugeIcons.strokeRoundedBookOpen01),
-                  label: t.catalog.catalog,
-                ),
-                CurvedNavigationDestination(
-                  icon: const HugeIcon(icon: HugeIcons.strokeRoundedUser),
-                  selectedIcon: const HugeIcon(icon: HugeIcons.strokeRoundedUser),
-                  label: t.profile.profile,
-                ),
-                  ],
-                ),
-              ),
+              ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

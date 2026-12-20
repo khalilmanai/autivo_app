@@ -1,18 +1,17 @@
-import 'dart:math' as math;
-
 import 'package:flutter/services.dart' show HapticFeedback, SystemMouseCursors;
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:lottie/lottie.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../app/theme/index.dart';
 import '../../../core/storage/prefs_service.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/app_spacing.dart';
 import '../../../core/widgets/curved_background.dart';
+import '../../../core/widgets/dashboard_widgets.dart';
 import '../../../l10n/translations/strings.g.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -70,32 +69,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _OnboardingPageData(
         title: t.profile.onboardingGarageTitle,
         subtitle: t.profile.onboardingGarageSubtitle,
-        asset: 'assets/lottie/car_animation.json',
-        fallbackIcon: HugeIcon(
-          icon: HugeIcons.strokeRoundedCar01,
-          size: 80,
-          color: scheme.primary,
-        ),
+        heroKind: _OnboardingHeroKind.garage,
       ),
       _OnboardingPageData(
         title: t.profile.onboardingMaintenanceTitle,
         subtitle: t.profile.onboardingMaintenanceSubtitle,
-        asset: 'assets/lottie/garage_animation.json',
-        fallbackIcon: HugeIcon(
-          icon: HugeIcons.strokeRoundedDashboardSquare01,
-          size: 80,
-          color: scheme.primary,
-        ),
+        heroKind: _OnboardingHeroKind.maintenance,
       ),
       _OnboardingPageData(
         title: t.profile.onboardingHealthTitle,
         subtitle: t.profile.onboardingHealthSubtitle,
-        asset: 'assets/lottie/maintenance_animation.json',
-        fallbackIcon: HugeIcon(
-          icon: HugeIcons.strokeRoundedSettings02,
-          size: 80,
-          color: scheme.primary,
-        ),
+        heroKind: _OnboardingHeroKind.health,
       ),
     ];
 
@@ -123,7 +107,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   itemCount: pages.length,
                   itemBuilder: (context, index) => _OnboardingSlide(
                     data: pages[index],
-                    isActive: index == _currentPage,
                     reduceMotion: reduceMotion,
                   ),
                 ),
@@ -144,18 +127,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
+enum _OnboardingHeroKind { garage, maintenance, health }
+
 class _OnboardingPageData {
   const _OnboardingPageData({
     required this.title,
     required this.subtitle,
-    required this.asset,
-    required this.fallbackIcon,
+    required this.heroKind,
   });
 
   final String title;
   final String subtitle;
-  final String asset;
-  final Widget fallbackIcon;
+  final _OnboardingHeroKind heroKind;
 }
 
 class _OnboardingHeader extends StatelessWidget {
@@ -192,21 +175,21 @@ class _OnboardingHeader extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.sm,
-              vertical: AppSpacing.xs,
+              vertical: AppSpacing.xxs + 2,
             ),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppRadius.pill),
               border: Border.all(color: scheme.border),
-              color: scheme.card.withValues(alpha: .7),
+              color: scheme.card,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Hero(
+                const Hero(
                   tag: 'app_logo',
-                  child: const AppLogo(size: 32, iconSize: 18),
+                  child: AppLogo(size: 28),
                 ),
-                const HGap(AppSpacing.xxs),
+                const HGap(AppSpacing.xs),
                 Text(
                   appTitle,
                   style: tt.small.copyWith(fontWeight: FontWeight.w700),
@@ -238,45 +221,24 @@ class _OnboardingHeader extends StatelessWidget {
 class _OnboardingSlide extends StatelessWidget {
   const _OnboardingSlide({
     required this.data,
-    required this.isActive,
     required this.reduceMotion,
   });
 
   final _OnboardingPageData data;
-  final bool isActive;
   final bool reduceMotion;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = ShadTheme.of(context).colorScheme;
     final tt = ShadTheme.of(context).textTheme;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maxFromWidth = constraints.maxWidth * 0.52;
-        final maxFromHeight = constraints.maxHeight * 0.42;
-        final lottieSize = math
-            .min(maxFromWidth, maxFromHeight)
-            .clamp(132.0, 260.0);
         final minHeight = (constraints.maxHeight - (AppSpacing.gutter * 2))
             .clamp(0.0, double.infinity);
 
         final illustration = ExcludeSemantics(
-          child: Container(
-            width: lottieSize,
-            height: lottieSize,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: scheme.card.withValues(alpha: .45),
-              border: Border.all(color: scheme.border.withValues(alpha: .45)),
-            ),
-            child: Lottie.asset(
-              data.asset,
-              fit: BoxFit.contain,
-              animate: !reduceMotion && isActive,
-              errorBuilder: (_, _, _) => Center(child: data.fallbackIcon),
-            ),
+          child: RepaintBoundary(
+            child: _OnboardingHeroVisual(kind: data.heroKind),
           ),
         );
 
@@ -300,11 +262,11 @@ class _OnboardingSlide extends StatelessWidget {
                     else
                       illustration
                           .animate()
-                          .fadeIn(duration: 300.ms, curve: Curves.easeOut)
+                          .fadeIn(duration: 280.ms, curve: Curves.easeOut)
                           .scale(
-                            begin: const Offset(.95, .95),
+                            begin: const Offset(.96, .96),
                             end: const Offset(1, 1),
-                            duration: 300.ms,
+                            duration: 280.ms,
                             curve: Curves.easeOutCubic,
                           ),
                     const VGap(AppSpacing.xl),
@@ -329,6 +291,166 @@ class _OnboardingSlide extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _OnboardingHeroVisual extends StatelessWidget {
+  const _OnboardingHeroVisual({required this.kind});
+
+  final _OnboardingHeroKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Translations.of(context);
+    final scheme = ShadTheme.of(context).colorScheme;
+    final tt = ShadTheme.of(context).textTheme;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 280),
+      child: HeroCard(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: switch (kind) {
+          _OnboardingHeroKind.garage => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  IconBadge(
+                    size: 46,
+                    color: scheme.primary,
+                    iconWidget: HugeIcon(
+                      icon: HugeIcons.strokeRoundedCar01,
+                      size: AppIconSize.lg,
+                      color: scheme.primary,
+                    ),
+                  ),
+                  const HGap(AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.garage.garage,
+                          style: tt.large.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          t.common.active,
+                          style: tt.small.copyWith(color: StatusColors.active, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                  AppBadge(label: t.garage.vin, compact: true),
+                ],
+              ),
+              const VGap(AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: MetricTile(
+                      label: t.common.mileage,
+                      value: '42,800',
+                      accent: scheme.primary,
+                    ),
+                  ),
+                  const HGap(AppSpacing.sm),
+                  Expanded(
+                    child: MetricTile(
+                      label: t.garage.serviceInterval,
+                      value: '10k km',
+                      accent: StatusColors.active,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          _OnboardingHeroKind.maintenance => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  IconBadge(
+                    size: 46,
+                    color: StatusColors.maintenance,
+                    iconWidget: HugeIcon(
+                      icon: HugeIcons.strokeRoundedWrench01,
+                      size: AppIconSize.lg,
+                      color: StatusColors.maintenance,
+                    ),
+                  ),
+                  const HGap(AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.services.services,
+                          style: tt.large.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          t.services.schedule,
+                          style: tt.muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const VGap(AppSpacing.md),
+              ProgressMeter(
+                label: t.services.nextServiceDue,
+                value: 0.78,
+                color: scheme.primary,
+              ),
+              const VGap(AppSpacing.sm),
+              Row(
+                children: [
+                  AppBadge(
+                    label: t.garage.upcomingMaintenance,
+                    color: StatusColors.active,
+                    compact: true,
+                  ),
+                  const Spacer(),
+                  Text(
+                    '2,200 km',
+                    style: tabularStyle(tt.small.copyWith(fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          _OnboardingHeroKind.health => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularScoreGauge(
+                score: 94,
+                color: StatusColors.active,
+                size: 96,
+                strokeWidth: 8,
+                label: t.common.health,
+              ),
+              const VGap(AppSpacing.md),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AppBadge(
+                    label: t.garage.excellent,
+                    color: StatusColors.active,
+                  ),
+                  const HGap(AppSpacing.xs),
+                  AppBadge(
+                    label: t.parts.partCategories,
+                    outline: true,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        },
+      ),
     );
   }
 }

@@ -104,6 +104,11 @@ class _Translations$catalog$ar implements Translations$catalog$en {
 	@override String get bodyClass => 'فئة الهيكل';
 	@override String get engine => 'المحرك';
 	@override String get drivetrain => 'نظام الدفع';
+	@override String get frontWheelDrive => 'دفع أمامي';
+	@override String get rearWheelDrive => 'دفع خلفي';
+	@override String get allWheelDrive => 'دفع كلي';
+	@override String get fourWheelDrive => 'دفع رباعي';
+	@override String get twoWheelDrive => 'دفع ثنائي';
 	@override String get noMakesFound => 'لم يتم العثور على علامات تجارية';
 	@override String get noModelsFound => 'لم يتم العثور على موديلات';
 	@override String get noResults => 'لا توجد نتائج';
@@ -473,6 +478,11 @@ extension on TranslationsAr {
 			'catalog.bodyClass' => 'فئة الهيكل',
 			'catalog.engine' => 'المحرك',
 			'catalog.drivetrain' => 'نظام الدفع',
+			'catalog.frontWheelDrive' => 'دفع أمامي',
+			'catalog.rearWheelDrive' => 'دفع خلفي',
+			'catalog.allWheelDrive' => 'دفع كلي',
+			'catalog.fourWheelDrive' => 'دفع رباعي',
+			'catalog.twoWheelDrive' => 'دفع ثنائي',
 			'catalog.noMakesFound' => 'لم يتم العثور على علامات تجارية',
 			'catalog.noModelsFound' => 'لم يتم العثور على موديلات',
 			'catalog.noResults' => 'لا توجد نتائج',

@@ -104,6 +104,11 @@ class _Translations$catalog$fr implements Translations$catalog$en {
 	@override String get bodyClass => 'Carrosserie';
 	@override String get engine => 'Moteur';
 	@override String get drivetrain => 'Transmission';
+	@override String get frontWheelDrive => 'Traction avant';
+	@override String get rearWheelDrive => 'Propulsion arrière';
+	@override String get allWheelDrive => 'Transmission intégrale';
+	@override String get fourWheelDrive => 'Quatre roues motrices';
+	@override String get twoWheelDrive => 'Deux roues motrices';
 	@override String get noMakesFound => 'Aucune marque trouvée';
 	@override String get noModelsFound => 'Aucun modèle trouvé';
 	@override String get noResults => 'Aucun résultat';
@@ -473,6 +478,11 @@ extension on TranslationsFr {
 			'catalog.bodyClass' => 'Carrosserie',
 			'catalog.engine' => 'Moteur',
 			'catalog.drivetrain' => 'Transmission',
+			'catalog.frontWheelDrive' => 'Traction avant',
+			'catalog.rearWheelDrive' => 'Propulsion arrière',
+			'catalog.allWheelDrive' => 'Transmission intégrale',
+			'catalog.fourWheelDrive' => 'Quatre roues motrices',
+			'catalog.twoWheelDrive' => 'Deux roues motrices',
 			'catalog.noMakesFound' => 'Aucune marque trouvée',
 			'catalog.noModelsFound' => 'Aucun modèle trouvé',
 			'catalog.noResults' => 'Aucun résultat',

@@ -1,13 +1,15 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../app/theme/index.dart';
+import 'loading_states.dart';
 
 /// A consistent, theme-driven button for Autivo.
 ///
 /// Supports primary, secondary, outline, ghost, destructive, and gradient
 /// variants. Loading state shows a spinner and disables the press.
-class AppButton extends StatelessWidget {
+class AppButton extends StatefulWidget {
   const AppButton({
     required this.onPressed,
     this.child,
@@ -45,80 +47,125 @@ class AppButton extends StatelessWidget {
   final Border? border;
   final double elevation;
 
-  bool get _enabled => onPressed != null && !isLoading;
+  @override
+  State<AppButton> createState() => _AppButtonState();
+}
+
+class _AppButtonState extends State<AppButton> {
+  bool _pressed = false;
+
+  bool get _enabled => widget.onPressed != null && !widget.isLoading;
+
+  void _handleTap() {
+    if (!_enabled) return;
+    if (widget.enableMicroInteraction) {
+      HapticFeedback.selectionClick();
+    }
+    widget.onPressed?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = ShadTheme.of(context).colorScheme;
-    final tt = ShadTheme.of(context).textTheme;
-    final heightVal = height ?? AppSpacing.buttonHeight;
-    final radius = borderRadius ?? AppRadius.button;
+    final theme = ShadTheme.of(context);
+    final scheme = theme.colorScheme;
+    final tt = theme.textTheme;
+    final heightVal = widget.height ?? AppSpacing.buttonHeight;
+    final radius = widget.borderRadius ?? AppRadius.button;
     final foreground = !_enabled
         ? scheme.mutedForeground
-        : isDestructive
-        ? scheme.destructiveForeground
-        : isOutlined || isText
+        : widget.isDestructive
+        ? (widget.isOutlined || widget.isText
+            ? scheme.destructive
+            : scheme.destructiveForeground)
+        : widget.isOutlined || widget.isText
         ? scheme.primary
         : scheme.primaryForeground;
-    final fill =
-        color ??
-        (isDestructive
-            ? scheme.destructive
-            : isOutlined || isText || isGradient || gradient != null
-            ? null
-            : scheme.primary);
-    final content = isLoading
-        ? CupertinoActivityIndicator(
-            color: foreground,
-            radius: AppIconSize.sm / 2,
-          )
-        : child ?? (label != null ? Text(label!) : const SizedBox.shrink());
+    final fill = widget.color ??
+        (widget.isDestructive
+            ? (widget.isOutlined || widget.isText
+                ? const Color(0x00000000)
+                : scheme.destructive)
+            : widget.isOutlined ||
+                    widget.isText ||
+                    widget.isGradient ||
+                    widget.gradient != null
+                ? const Color(0x00000000)
+                : scheme.primary);
+    final content = widget.isLoading
+        ? AppLoader(size: AppIconSize.sm, color: foreground)
+        : widget.child ??
+            (widget.label != null ? Text(widget.label!) : const SizedBox.shrink());
     final buttonChild = IconTheme.merge(
-      data: IconThemeData(color: foreground),
+      data: IconThemeData(color: foreground, size: AppIconSize.sm),
       child: DefaultTextStyle(
-        style: tt.small.copyWith(
-          fontWeight: FontWeight.w600,
-          color: foreground,
-        ),
+        style: tt.small.copyWith(fontWeight: FontWeight.w600, color: foreground),
         child: content,
       ),
     );
-    final hasGradient = isGradient || gradient != null;
+    final hasGradient = widget.isGradient || widget.gradient != null;
+    final variant = widget.isDestructive
+        ? (widget.isOutlined
+            ? ShadButtonVariant.outline
+            : widget.isText
+                ? ShadButtonVariant.ghost
+                : ShadButtonVariant.destructive)
+        : widget.isOutlined
+            ? ShadButtonVariant.outline
+            : widget.isText
+                ? ShadButtonVariant.ghost
+                : ShadButtonVariant.primary;
 
     Widget button = SizedBox(
-      width: width,
+      width: widget.width,
       height: heightVal,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: hasGradient ? gradient ?? AppGradients.primary : null,
-          border: isOutlined
-              ? border ?? Border.all(color: scheme.border)
-              : border,
-          borderRadius: BorderRadius.circular(radius),
-        ),
-        child: CupertinoButton(
-          onPressed: _enabled ? onPressed : null,
           color: hasGradient ? null : fill,
-          disabledColor: scheme.muted,
+          gradient: hasGradient ? (widget.gradient ?? AppGradients.primary) : null,
+          border: widget.isOutlined
+              ? widget.border ??
+                  Border.all(
+                    color: widget.isDestructive
+                        ? scheme.destructive.withValues(alpha: 0.4)
+                        : scheme.border,
+                  )
+              : widget.border,
           borderRadius: BorderRadius.circular(radius),
-          minimumSize: Size(0, heightVal),
-          padding: width != null && isText
-              ? EdgeInsets.zero
-              : const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
-                ),
-          pressedOpacity: 0.65,
-          child: buttonChild,
+          boxShadow: widget.elevation > 0
+              ? AppElevation.cardFor(theme.brightness)
+              : null,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: ShadButton.raw(
+            variant: variant,
+            onPressed: _enabled ? _handleTap : null,
+            height: heightVal,
+            padding: widget.width != null && widget.isText
+                ? EdgeInsets.zero
+                : const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+            backgroundColor: const Color(0x00000000),
+            hoverBackgroundColor: (widget.isOutlined || widget.isText)
+                ? scheme.accent.withValues(alpha: 0.45)
+                : scheme.primaryForeground.withValues(alpha: 0.08),
+            child: Center(child: buttonChild),
+          ),
         ),
       ),
     );
 
-    if (elevation > 0) {
-      button = ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: Container(
-          decoration: BoxDecoration(boxShadow: AppElevation.card),
+    if (widget.enableMicroInteraction && _enabled) {
+      button = Listener(
+        onPointerDown: (_) => setState(() => _pressed = true),
+        onPointerUp: (_) => setState(() => _pressed = false),
+        onPointerCancel: (_) => setState(() => _pressed = false),
+        child: AnimatedScale(
+          scale: _pressed ? 0.975 : 1.0,
+          duration: AppMotion.instant,
+          curve: AppMotion.enter,
           child: button,
         ),
       );
@@ -155,7 +202,10 @@ class AppPrimaryButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (icon != null) ...[Icon(icon, size: 18), const SizedBox(width: 8)],
+          if (icon != null) ...[
+            Icon(icon, size: 18),
+            const SizedBox(width: 8),
+          ],
           Text(label),
         ],
       ),
@@ -191,7 +241,10 @@ class AppDestructiveButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (icon != null) ...[Icon(icon, size: 18), const SizedBox(width: 8)],
+          if (icon != null) ...[
+            Icon(icon, size: 18),
+            const SizedBox(width: 8),
+          ],
           Text(label),
         ],
       ),

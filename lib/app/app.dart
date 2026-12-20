@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -80,22 +80,11 @@ class _AutivoAppState extends State<AutivoApp> {
                     GlobalShadLocalizations.delegate,
                     GlobalMaterialLocalizations.delegate,
                     GlobalWidgetsLocalizations.delegate,
-                    GlobalCupertinoLocalizations.delegate,
                   ],
                   supportedLocales: AppLocale.values
                       .map((e) => e.flutterLocale)
                       .toList(),
-                  builder: (context, child) => CupertinoTheme(
-                    data: CupertinoThemeData(
-                      brightness: themeCtrl.themeData.brightness,
-                      primaryColor: themeCtrl.themeData.colorScheme.primary,
-                      scaffoldBackgroundColor:
-                          themeCtrl.themeData.colorScheme.background,
-                      barBackgroundColor:
-                          themeCtrl.themeData.colorScheme.background,
-                    ),
-                    child: ShadAppBuilder(child: child!),
-                  ),
+                  builder: (context, child) => ShadAppBuilder(child: child!),
                 );
               },
             ),

@@ -15,7 +15,42 @@ import 'tokens/spacing.dart';
 ShadThemeData buildThemeData(ShadColorScheme scheme) {
   final brightness = brightnessFor(scheme);
   final base = ShadThemeData(colorScheme: scheme, brightness: brightness);
-  final textTheme = ShadTextTheme(family: 'CupertinoSystemText');
+  final textTheme = ShadTextTheme(
+    family: 'CupertinoSystemText',
+    h1: const TextStyle(
+      fontSize: 32,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.9,
+      height: 1.15,
+    ),
+    h2: const TextStyle(
+      fontSize: 24,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.5,
+      height: 1.2,
+    ),
+    h3: const TextStyle(
+      fontSize: 20,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.35,
+      height: 1.25,
+    ),
+    h4: const TextStyle(
+      fontSize: 18,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.2,
+      height: 1.3,
+    ),
+    large: const TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.15,
+      height: 1.35,
+    ),
+    p: const TextStyle(fontSize: 15, height: 1.45),
+    small: const TextStyle(fontSize: 13, height: 1.35),
+    muted: TextStyle(fontSize: 13, color: scheme.mutedForeground, height: 1.4),
+  );
 
   return base.copyWith(
     textTheme: textTheme,

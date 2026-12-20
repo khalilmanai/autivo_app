@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -36,6 +37,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final garageVM = context.read<GarageViewModel>();
       if (garageVM.cars.isEmpty) garageVM.loadCars();
       if (garageVM.cars.isNotEmpty) _selectCar(garageVM.cars.first.id);
@@ -77,9 +79,9 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
               children: [
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxWidth: (MediaQuery.sizeOf(context).width * 0.4).clamp(
-                      120.0,
-                      200.0,
+                    maxWidth: (MediaQuery.sizeOf(context).width * 0.36).clamp(
+                      110.0,
+                      180.0,
                     ),
                   ),
                   child: Text(
@@ -91,7 +93,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
                     style: const TextStyle(fontSize: AppTextScale.base),
                   ),
                 ),
-                const HGap(4),
+                const HGap(AppSpacing.xxs),
                 const HugeIcon(
                   icon: HugeIcons.strokeRoundedArrowDown01,
                   size: AppIconSize.sm,
@@ -123,22 +125,13 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
                     AppSpacing.gutter,
                     0,
                   ),
-                  child: ShadTabs<int>(
-                    value: _tab,
-                    scrollable: true,
-                    onChanged: (v) => setState(() => _tab = v),
-                    tabs: [
-                      ShadTab(
-                        value: 0,
-                        content: const SizedBox.shrink(),
-                        child: Text(t.services.maintenanceRecords),
-                      ),
-                      ShadTab(
-                        value: 1,
-                        content: const SizedBox.shrink(),
-                        child: Text(t.garage.upcomingMaintenance),
-                      ),
+                  child: _ServicesSegmentedBar(
+                    selected: _tab,
+                    labels: [
+                      t.services.maintenanceRecords,
+                      t.garage.upcomingMaintenance,
                     ],
+                    onChanged: (v) => setState(() => _tab = v),
                   ),
                 ),
                 Expanded(
@@ -151,8 +144,8 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
       floatingActionButton: _selectedCarId != null
           ? AppButton(
               isGradient: true,
-              elevation: 6,
-              height: 52,
+              elevation: 4,
+              height: 48,
               borderRadius: AppRadius.pill,
               onPressed: () =>
                   context.push('/services/add?carId=$_selectedCarId'),
@@ -183,6 +176,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
     showCarPickerSheet(
       context: context,
       title: Translations.of(context).garage.vehicles,
+      selectedId: _selectedCarId,
       vehicles: [
         for (final car in garageVM.cars) (car.id, '${car.make} ${car.model}'),
       ],
@@ -228,19 +222,13 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Row(
             children: [
-              Container(
-                width: AppIconSize.hero,
-                height: AppIconSize.hero,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(AppRadius.badge),
-                ),
-                child: Center(
-                  child: HugeIcon(
-                    icon: HugeIcons.strokeRoundedCar01,
-                    size: AppIconSize.lg,
-                    color: scheme.primary,
-                  ),
+              IconBadge(
+                size: AppIconSize.hero,
+                color: scheme.primary,
+                iconWidget: HugeIcon(
+                  icon: HugeIcons.strokeRoundedCar01,
+                  size: AppIconSize.lg,
+                  color: scheme.primary,
                 ),
               ),
               const HGap(AppSpacing.md),
@@ -270,8 +258,76 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
               ),
             ],
           ),
-        ).animate(delay: (30 * i).ms).fadeIn().slideY(begin: .03, end: 0);
+        );
       },
+    );
+  }
+}
+
+class _ServicesSegmentedBar extends StatelessWidget {
+  const _ServicesSegmentedBar({
+    required this.selected,
+    required this.labels,
+    required this.onChanged,
+  });
+
+  final int selected;
+  final List<String> labels;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ShadTheme.of(context).colorScheme;
+    final tt = ShadTheme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.xxs),
+      decoration: BoxDecoration(
+        color: scheme.muted.withValues(alpha: .55),
+        border: Border.all(color: scheme.border),
+        borderRadius: BorderRadius.circular(AppRadius.button),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(i),
+                child: AnimatedContainer(
+                  duration: AppMotion.fast,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: selected == i ? scheme.card : const Color(0x00000000),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(
+                      color: selected == i
+                          ? scheme.border
+                          : const Color(0x00000000),
+                    ),
+                  ),
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                      child: Text(
+                        labels[i],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tt.small.copyWith(
+                          fontWeight: selected == i
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: selected == i
+                              ? scheme.foreground
+                              : scheme.mutedForeground,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -283,6 +339,7 @@ class _RecordsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final vm = context.watch<MaintenanceViewModel>();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     if (vm.isLoading && (vm.records.isEmpty || vm.carId != carId)) {
       return const Center(child: AppLoader());
     }
@@ -329,10 +386,11 @@ class _RecordsTab extends StatelessWidget {
           }
           final index = i - 1 - (showError ? 1 : 0);
           final r = vm.records[index];
-          return _MaintenanceCard(
-            record: r,
-            carId: carId,
-          ).animate(delay: (20 * index).ms).fadeIn(duration: 200.ms);
+          final card = _MaintenanceCard(record: r, carId: carId);
+          if (reduceMotion) return card;
+          return card
+              .animate(delay: (index.clamp(0, 6) * 24).ms)
+              .fadeIn(duration: AppMotion.fast);
         },
       ),
     );
@@ -342,10 +400,13 @@ class _RecordsTab extends StatelessWidget {
 class _SummaryHeader extends StatelessWidget {
   final String carId;
   const _SummaryHeader({required this.carId});
+
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final scheme = ShadTheme.of(context).colorScheme;
+    final tt = ShadTheme.of(context).textTheme;
+    final locale = Localizations.localeOf(context).languageCode;
     final records = context.watch<MaintenanceViewModel>().records;
     final car = context
         .watch<GarageViewModel>()
@@ -359,10 +420,21 @@ class _SummaryHeader extends StatelessWidget {
         .where((r) => r.nextServiceMileage! - mileage < 0)
         .length;
     final upcoming = scheduled.length - overdue;
+
+    final byType = <String, double>{};
+    for (final r in records) {
+      if (r.cost > 0) {
+        byType[r.type] = (byType[r.type] ?? 0) + r.cost;
+      }
+    }
+    final topTypes = byType.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final chartEntries = topTypes.take(4).toList();
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: AppCard(
-        padding: const EdgeInsets.all(AppSpacing.md),
+      child: HeroCard(
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -370,11 +442,17 @@ class _SummaryHeader extends StatelessWidget {
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
               children: [
-                AppBadge(label: '${t.garage.upcomingMaintenance}: $upcoming'),
                 AppBadge(
-                  destructive: true,
-                  label: '${t.services.overdue}: $overdue',
+                  label: '${t.garage.upcomingMaintenance}: $upcoming',
+                  color: StatusColors.active,
+                  compact: true,
                 ),
+                if (overdue > 0)
+                  AppBadge(
+                    destructive: true,
+                    compact: true,
+                    label: '${t.services.overdue}: $overdue',
+                  ),
               ],
             ),
             const VGap(AppSpacing.md),
@@ -383,15 +461,12 @@ class _SummaryHeader extends StatelessWidget {
                 Expanded(
                   child: MetricTile(
                     label: t.common.cost,
-                    value: formatCurrency(
-                      totalSpend,
-                      locale: Localizations.localeOf(context).languageCode,
-                    ),
+                    value: formatCurrency(totalSpend, locale: locale),
                     icon: const HugeIcon(icon: HugeIcons.strokeRoundedMoney01),
                     accent: scheme.primary,
                   ),
                 ),
-                const HGap(AppSpacing.md),
+                const HGap(AppSpacing.sm),
                 Expanded(
                   child: MetricTile(
                     label: t.services.maintenanceRecords,
@@ -399,11 +474,88 @@ class _SummaryHeader extends StatelessWidget {
                     icon: const HugeIcon(
                       icon: HugeIcons.strokeRoundedInvoice01,
                     ),
-                    accent: scheme.secondary,
+                    accent: StatusColors.active,
                   ),
                 ),
               ],
             ),
+            if (chartEntries.isNotEmpty && totalSpend > 0) ...[
+              const VGap(AppSpacing.md),
+              Container(height: 1, color: scheme.border.withValues(alpha: 0.6)),
+              const VGap(AppSpacing.md),
+              Row(
+                children: [
+                  RepaintBoundary(
+                    child: SizedBox(
+                      width: 72,
+                      height: 72,
+                      child: PieChart(
+                        PieChartData(
+                          centerSpaceRadius: 20,
+                          sectionsSpace: 2,
+                          startDegreeOffset: -90,
+                          sections: [
+                            for (final entry in chartEntries)
+                              PieChartSectionData(
+                                value: entry.value,
+                                radius: 14,
+                                showTitle: false,
+                                color: _typeColor(entry.key, scheme),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const HGap(AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final entry in chartEntries) ...[
+                          Row(
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: _typeColor(entry.key, scheme),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const HGap(AppSpacing.xs),
+                              Expanded(
+                                child: Text(
+                                  getMaintenanceTypeLabel(
+                                    entry.key,
+                                    locale: locale,
+                                  ),
+                                  style: tt.small.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Text(
+                                '${((entry.value / totalSpend) * 100).round()}%',
+                                style: tabularStyle(
+                                  tt.small.copyWith(
+                                    color: scheme.mutedForeground,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const VGap(4),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -422,56 +574,74 @@ class _MaintenanceCard extends StatelessWidget {
     final scheme = ShadTheme.of(context).colorScheme;
     final tt = ShadTheme.of(context).textTheme;
     final locale = Localizations.localeOf(context).languageCode;
+    final tone = _typeColor(record.type, scheme);
+
     return AppCard(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       onTap: () => context.push('/services/${record.id}?carId=$carId'),
       padding: const EdgeInsets.all(AppSpacing.md),
+      showShadow: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(AppRadius.badge),
-                ),
-                child: Center(
-                  child: HugeIcon(
-                    icon: _typeIcon(record.type),
-                    size: AppIconSize.md,
-                    color: scheme.primary,
-                  ),
+              IconBadge(
+                size: 42,
+                color: tone,
+                iconWidget: HugeIcon(
+                  icon: _typeIcon(record.type),
+                  size: AppIconSize.md,
+                  color: tone,
                 ),
               ),
-              const HGap(AppSpacing.md),
+              const HGap(AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       record.title,
-                      style: tt.small.copyWith(fontWeight: FontWeight.w800),
+                      style: tt.large.copyWith(fontWeight: FontWeight.w800),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    const VGap(AppSpacing.xxs),
+                    const VGap(2),
                     Text(
-                      '${formatDate(record.date, locale: Localizations.localeOf(context).toString())} • ${formatCurrency(record.cost)}',
+                      formatDate(
+                        record.date,
+                        locale: Localizations.localeOf(context).toString(),
+                      ),
                       style: tt.muted.copyWith(fontSize: AppTextScale.small),
                     ),
                   ],
                 ),
               ),
-              AppBadge(
-                label: getMaintenanceTypeLabel(record.type, locale: locale),
-                outline: true,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    formatCurrency(record.cost, locale: locale),
+                    style: tabularStyle(
+                      tt.large.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: scheme.foreground,
+                      ),
+                    ),
+                  ),
+                  const VGap(2),
+                  AppBadge(
+                    label: getMaintenanceTypeLabel(record.type, locale: locale),
+                    color: tone,
+                    compact: true,
+                  ),
+                ],
               ),
               AppButton(
                 isText: true,
-                width: 36,
-                height: 36,
+                width: 34,
+                height: 34,
                 onPressed: () => _confirmDelete(context),
                 child: HugeIcon(
                   icon: HugeIcons.strokeRoundedDelete02,
@@ -506,19 +676,28 @@ class _MaintenanceCard extends StatelessWidget {
           if (record.nextServiceMileage != null) ...[
             const VGap(AppSpacing.sm),
             Container(
-              padding: const EdgeInsets.all(AppSpacing.sm),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
               decoration: BoxDecoration(
-                color: scheme.muted.withValues(alpha: .35),
+                color: scheme.muted.withValues(alpha: .45),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Row(
                 children: [
-                  const HugeIcon(icon: HugeIcons.strokeRoundedRoad01, size: 14),
-                  const HGap(8),
+                  HugeIcon(
+                    icon: HugeIcons.strokeRoundedRoad01,
+                    size: 14,
+                    color: scheme.primary,
+                  ),
+                  const HGap(AppSpacing.xs),
                   Expanded(
                     child: Text(
                       '${t.services.nextServiceDue}: ${formatMileage(record.nextServiceMileage!, compact: true)}',
-                      style: tt.muted.copyWith(fontSize: AppTextScale.small),
+                      style: tabularStyle(
+                        tt.small.copyWith(fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ),
                 ],
@@ -544,35 +723,6 @@ class _MaintenanceCard extends StatelessWidget {
         Text(text, style: tt.muted.copyWith(fontSize: AppTextScale.small)),
       ],
     );
-  }
-
-  dynamic _typeIcon(String type) {
-    switch (type) {
-      case 'maintenance':
-        return HugeIcons.strokeRoundedWrench01;
-      case 'repair':
-        return HugeIcons.strokeRoundedTools;
-      case 'paint':
-        return HugeIcons.strokeRoundedPaintBoard;
-      case 'accident':
-        return HugeIcons.strokeRoundedCarAlert;
-      case 'fuel':
-        return HugeIcons.strokeRoundedFuel;
-      case 'document':
-        return HugeIcons.strokeRoundedFile01;
-      case 'inspection':
-        return HugeIcons.strokeRoundedSearch01;
-      case 'modification':
-        return HugeIcons.strokeRoundedSettings02;
-      case 'tires':
-        return HugeIcons.strokeRoundedTire;
-      case 'battery':
-        return HugeIcons.strokeRoundedBattery;
-      case 'electrical':
-        return HugeIcons.strokeRoundedFlash;
-      default:
-        return HugeIcons.strokeRoundedWrench01;
-    }
   }
 
   Future<void> _confirmDelete(BuildContext context) async {
@@ -611,6 +761,54 @@ class _MaintenanceCard extends StatelessWidget {
   }
 }
 
+Color _typeColor(String type, ShadColorScheme scheme) {
+  switch (type) {
+    case 'accident':
+      return crimson500;
+    case 'repair':
+    case 'tires':
+    case 'battery':
+      return amber500;
+    case 'fuel':
+    case 'inspection':
+      return jade500;
+    case 'paint':
+    case 'modification':
+      return violet500;
+    default:
+      return scheme.primary;
+  }
+}
+
+dynamic _typeIcon(String type) {
+  switch (type) {
+    case 'maintenance':
+      return HugeIcons.strokeRoundedWrench01;
+    case 'repair':
+      return HugeIcons.strokeRoundedTools;
+    case 'paint':
+      return HugeIcons.strokeRoundedPaintBoard;
+    case 'accident':
+      return HugeIcons.strokeRoundedCarAlert;
+    case 'fuel':
+      return HugeIcons.strokeRoundedFuel;
+    case 'document':
+      return HugeIcons.strokeRoundedFile01;
+    case 'inspection':
+      return HugeIcons.strokeRoundedSearch01;
+    case 'modification':
+      return HugeIcons.strokeRoundedSettings02;
+    case 'tires':
+      return HugeIcons.strokeRoundedTire;
+    case 'battery':
+      return HugeIcons.strokeRoundedBattery;
+    case 'electrical':
+      return HugeIcons.strokeRoundedFlash;
+    default:
+      return HugeIcons.strokeRoundedWrench01;
+  }
+}
+
 class _UpcomingTab extends StatelessWidget {
   final String carId;
   const _UpcomingTab({required this.carId});
@@ -618,6 +816,7 @@ class _UpcomingTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final vm = context.watch<MaintenanceViewModel>();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final car = context
         .watch<GarageViewModel>()
         .cars
@@ -632,7 +831,11 @@ class _UpcomingTab extends StatelessWidget {
       return vm.error != null
           ? ErrorState(
               title: t.common.error,
-              message: localizeApiException(vm.error, t),
+              message: localizeApiError(
+                vm.error!.code,
+                t,
+                fallback: t.errors.unknownError,
+              ),
               onRetry: () => vm.loadRecords(carId),
               retryLabel: t.common.retry,
             )
@@ -666,26 +869,19 @@ class _UpcomingTab extends StatelessWidget {
           final overdue = due < 0;
           final scheme = ShadTheme.of(context).colorScheme;
           final tt = ShadTheme.of(context).textTheme;
-          return AppCard(
+          final card = AppCard(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: (overdue ? scheme.destructive : scheme.primary)
-                        .withValues(alpha: .1),
-                    borderRadius: BorderRadius.circular(AppRadius.badge),
-                  ),
-                  child: Center(
-                    child: HugeIcon(
-                      icon: overdue
-                          ? HugeIcons.strokeRoundedAlert02
-                          : HugeIcons.strokeRoundedCalendar03,
-                      size: AppIconSize.md,
-                      color: overdue ? scheme.destructive : scheme.primary,
-                    ),
+                IconBadge(
+                  size: 40,
+                  color: overdue ? scheme.destructive : scheme.primary,
+                  iconWidget: HugeIcon(
+                    icon: overdue
+                        ? HugeIcons.strokeRoundedAlert02
+                        : HugeIcons.strokeRoundedCalendar03,
+                    size: AppIconSize.md,
+                    color: overdue ? scheme.destructive : scheme.primary,
                   ),
                 ),
                 const HGap(AppSpacing.md),
@@ -699,7 +895,9 @@ class _UpcomingTab extends StatelessWidget {
                       ),
                       Text(
                         '${t.services.nextServiceDue}: ${formatMileage(r.nextServiceMileage!, compact: true)}',
-                        style: tt.muted.copyWith(fontSize: AppTextScale.small),
+                        style: tabularStyle(
+                          tt.muted.copyWith(fontSize: AppTextScale.small),
+                        ),
                       ),
                     ],
                   ),
@@ -712,7 +910,11 @@ class _UpcomingTab extends StatelessWidget {
                 ),
               ],
             ),
-          ).animate(delay: (20 * index).ms).fadeIn();
+          );
+          if (reduceMotion) return card;
+          return card
+              .animate(delay: (index.clamp(0, 6) * 24).ms)
+              .fadeIn(duration: AppMotion.fast);
         },
       ),
     );

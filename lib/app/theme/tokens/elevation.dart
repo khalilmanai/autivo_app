@@ -22,4 +22,25 @@ abstract class AppElevation {
   ];
 
   static const List<BoxShadow> none = [];
+
+  static List<BoxShadow> cardFor(Brightness brightness) {
+    if (brightness == Brightness.light) {
+      return const [
+        BoxShadow(color: Color(0x0D0B0F17), blurRadius: 16, offset: Offset(0, 4)),
+        BoxShadow(color: Color(0x050B0F17), blurRadius: 4, offset: Offset(0, 1)),
+      ];
+    }
+    return const [
+      BoxShadow(color: Color(0x38000000), blurRadius: 18, offset: Offset(0, 6)),
+    ];
+  }
+
+  static List<BoxShadow> floatingFor(Brightness brightness) {
+    if (brightness == Brightness.light) {
+      return const [
+        BoxShadow(color: Color(0x170B0F17), blurRadius: 24, offset: Offset(0, 10)),
+      ];
+    }
+    return floating;
+  }
 }

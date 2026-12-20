@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../presentation/viewmodels/auth_viewmodel.dart';
@@ -33,30 +33,37 @@ const _guestOnlyPaths = <String>{
 
 const _splashPath = '/splash';
 
-/// Wraps [child] in the standard Cupertino page transition.
-///
-/// Every non-tab route uses the same native-style horizontal navigation.
+/// Wraps [child] in a consistent app page transition.
 CustomTransitionPage<T> _slidePage<T>({
   required LocalKey? key,
   required Widget child,
 }) {
   return CustomTransitionPage<T>(
     key: key,
-    transitionDuration: const Duration(milliseconds: 320),
-    reverseTransitionDuration: const Duration(milliseconds: 240),
+    transitionDuration: const Duration(milliseconds: 240),
+    reverseTransitionDuration: const Duration(milliseconds: 200),
     child: child,
-    transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-        CupertinoPageTransition(
-          primaryRouteAnimation: animation,
-          secondaryRouteAnimation: secondaryAnimation,
-          linearTransition: false,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0.03, 0),
+            end: Offset.zero,
+          ).animate(curved),
           child: child,
         ),
+      );
+    },
   );
 }
 
-/// Routes the primary sign-in and onboarding pages with the same Cupertino
-/// navigation motion as the rest of the app.
+/// Auth/entry pages use the same transition for consistency.
 CustomTransitionPage<T> _fadeScalePage<T>({
   required LocalKey? key,
   required Widget child,

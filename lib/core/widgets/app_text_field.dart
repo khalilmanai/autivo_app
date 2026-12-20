@@ -1,7 +1,9 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart' show TextInputAction;
+import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../app/theme/index.dart';
+import 'app_button.dart';
 
 /// A consistent, theme-driven text field for Autivo.
 ///
@@ -77,6 +79,7 @@ class AppTextField extends StatefulWidget {
 
 class _AppTextFieldState extends State<AppTextField> {
   late bool _obscured;
+  bool _hasFocus = false;
 
   @override
   void initState() {
@@ -101,15 +104,14 @@ class _AppTextFieldState extends State<AppTextField> {
     final borderColor = _hasFocus
         ? widget.focusedBorderColor ?? scheme.ring
         : widget.enabledBorderColor ?? scheme.border;
-    final radius = BorderRadius.circular(
-      widget.borderRadius ?? AppRadius.input,
-    );
+    final radius = BorderRadius.circular(widget.borderRadius ?? AppRadius.input);
     final trailing =
         widget.suffixIcon ??
         (isPassword
-            ? CupertinoButton(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size.square(AppSpacing.huge),
+            ? AppButton(
+                isText: true,
+                width: AppSpacing.huge,
+                height: AppSpacing.huge,
                 onPressed: () => setState(() => _obscured = !_obscured),
                 child: Icon(
                   _obscured ? LucideIcons.eye : LucideIcons.eyeOff,
@@ -137,24 +139,35 @@ class _AppTextFieldState extends State<AppTextField> {
           onFocusChange: (focused) {
             if (_hasFocus != focused) setState(() => _hasFocus = focused);
           },
-          child: DecoratedBox(
+          child: AnimatedContainer(
+            duration: AppMotion.instant,
+            curve: AppMotion.enter,
             decoration: BoxDecoration(
               color: widget.fillColor ?? scheme.card,
               borderRadius: radius,
               border: Border.all(
                 color: borderColor,
-                width: widget.borderWidth ?? 1,
+                width: _hasFocus ? (widget.borderWidth ?? 1.5) : (widget.borderWidth ?? 1),
               ),
+              boxShadow: _hasFocus
+                  ? [
+                      BoxShadow(
+                        color: (widget.focusedBorderColor ?? scheme.ring).withValues(alpha: 0.16),
+                        blurRadius: 8,
+                        spreadRadius: 0,
+                      ),
+                    ]
+                  : null,
             ),
             child: Row(
+              crossAxisAlignment: maxLines > 1 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
               children: [
                 Expanded(
-                  child: CupertinoTextFormFieldRow(
+                  child: ShadInputFormField(
+                    id: widget.label,
                     controller: widget.controller,
-                    initialValue: widget.controller == null
-                        ? widget.initialValue
-                        : null,
-                    placeholder: widget.hint,
+                    initialValue: widget.controller == null ? widget.initialValue : null,
+                    placeholder: widget.hint == null ? null : Text(widget.hint!),
                     keyboardType: widget.keyboardType,
                     validator: widget.validator,
                     obscureText: _obscured,
@@ -162,32 +175,31 @@ class _AppTextFieldState extends State<AppTextField> {
                     enabled: widget.enabled,
                     autofocus: widget.autofocus,
                     focusNode: widget.focusNode,
-                    prefix: widget.prefixIcon ?? widget.icon,
+                    leading: widget.prefixIcon ?? widget.icon,
                     maxLines: maxLines,
                     minLines: widget.minLines,
-                    padding:
-                        widget.contentPadding ??
+                    padding: widget.contentPadding ??
                         const EdgeInsets.symmetric(
                           horizontal: AppSpacing.inputHorizontalPadding,
                           vertical: AppSpacing.inputVerticalPadding,
                         ),
                     textInputAction: widget.textInputAction,
-                    onFieldSubmitted:
-                        widget.onSubmitted ?? widget.onFieldSubmitted,
+                    onSubmitted: widget.onSubmitted ?? widget.onFieldSubmitted,
                     autofillHints: widget.autofillHints,
                     onSaved: widget.onSaved,
-                    cursorColor: scheme.primary,
-                    style: theme.textTheme.p.copyWith(color: scheme.foreground),
-                    placeholderStyle: theme.textTheme.p.copyWith(
-                      color: scheme.mutedForeground,
+                    decoration: const ShadDecoration(
+                      border: ShadBorder.none,
+                      focusedBorder: ShadBorder.none,
+                      errorBorder: ShadBorder.none,
+                      secondaryBorder: ShadBorder.none,
+                      secondaryFocusedBorder: ShadBorder.none,
+                      secondaryErrorBorder: ShadBorder.none,
                     ),
                   ),
                 ),
                 if (trailing != null)
                   Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      end: AppSpacing.xs,
-                    ),
+                    padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs, top: AppSpacing.xxs),
                     child: trailing,
                   ),
               ],
@@ -197,6 +209,4 @@ class _AppTextFieldState extends State<AppTextField> {
       ],
     );
   }
-
-  bool _hasFocus = false;
 }

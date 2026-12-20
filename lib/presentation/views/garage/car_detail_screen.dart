@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -10,9 +9,11 @@ import '../../../app/theme/index.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/api_error_localizer.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/media_url.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/app_select.dart';
 import '../../../core/widgets/app_spacing.dart';
@@ -24,7 +25,6 @@ import '../../../l10n/translations/strings.g.dart';
 import '../../viewmodels/car_part_viewmodel.dart';
 import '../../viewmodels/garage_viewmodel.dart';
 import '../../viewmodels/maintenance_viewmodel.dart';
-import '../services/maintenance_screen.dart' show MaintenanceScreen;
 
 class CarDetailScreen extends StatefulWidget {
   final String carId;
@@ -80,118 +80,174 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
       );
     }
 
+    Future<void> refresh() async {
+      await Future.wait([
+        context.read<GarageViewModel>().getCar(widget.carId),
+        context.read<CarPartViewModel>().loadParts(widget.carId),
+        context.read<MaintenanceViewModel>().loadRecords(widget.carId),
+      ]);
+    }
+
     return AppScaffold(
-      title: '${car.make} ${car.model}',
       leading: _back(context),
       actions: [
         _headerAction(
           context,
-          icon: HugeIcons.strokeRoundedHealth,
-          tooltip: t.common.health,
-          onPressed: () => context.push('/health?carId=${car.id}'),
+          icon: HugeIcons.strokeRoundedEdit02,
+          tooltip: t.common.edit,
+          onPressed: () => _showEditSheet(car),
         ),
         _headerAction(
           context,
           icon: HugeIcons.strokeRoundedMoreVertical,
-          tooltip: t.common.edit,
+          tooltip: t.common.details,
           onPressed: () => _showActions(context, car),
         ),
       ],
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: _header(
-              context,
-              car,
-              scheme,
-            ).animate().fadeIn(duration: 260.ms).slideY(begin: .04, end: 0),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
+      body: AppRefresh(
+        onRefresh: refresh,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: _vehicleSummary(
+                context,
+                car,
+                scheme,
+              ).animate().fadeIn(duration: 260.ms).slideY(begin: .04, end: 0),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.gutter,
+                  AppSpacing.sm,
+                  AppSpacing.gutter,
+                  0,
+                ),
+                child: _quickActions(context, car),
+              ).animate(delay: 40.ms).fadeIn(duration: 220.ms),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: _tabSelector(context, t),
+              ),
+            ),
+            SliverPadding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.gutter,
                 AppSpacing.md,
                 AppSpacing.gutter,
-                0,
+                120,
               ),
-              child: ShadTabs<int>(
-                value: _tab,
-                onChanged: (v) => setState(() => _tab = v),
-                tabs: [
-                  ShadTab(
-                    value: 0,
-                    content: const SizedBox.shrink(),
-                    child: Text(t.common.overview),
-                  ),
-                  ShadTab(
-                    value: 1,
-                    content: const SizedBox.shrink(),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            t.services.services,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+              sliver: SliverToBoxAdapter(
+                child: AnimatedSwitcher(
+                  duration: AppMotion.fast,
+                  child: KeyedSubtree(
+                    key: ValueKey(_tab),
+                    child: switch (_tab) {
+                      0 => _OverviewTab(
+                        car: car,
+                        healthScore: calculateHealthScore(
+                          partVM.parts
+                              .map((p) => {'status': p.status})
+                              .toList(),
                         ),
-                        if (car.isMaintenanceDue) ...[
-                          const HGap(6),
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              color: StatusColors.maintenance,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                      ),
+                      1 => _ServicesTab(carId: car.id),
+                      _ => _DetailsTab(car: car),
+                    },
                   ),
-                  ShadTab(
-                    value: 2,
-                    content: const SizedBox.shrink(),
-                    child: Text(t.common.details),
-                  ),
-                ],
+                ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tabSelector(BuildContext context, Translations t) {
+    final scheme = ShadTheme.of(context).colorScheme;
+    final tt = ShadTheme.of(context).textTheme;
+    final labels = [t.common.overview, t.services.services, t.common.details];
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.xxs),
+      decoration: BoxDecoration(
+        color: scheme.muted.withValues(alpha: .55),
+        border: Border.all(color: scheme.border),
+        borderRadius: BorderRadius.circular(AppRadius.button),
+      ),
+      child: Row(
+        children: [
+          for (var index = 0; index < labels.length; index++)
+            _tabOption(context, index, labels[index], scheme, tt),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabOption(
+    BuildContext context,
+    int index,
+    String label,
+    ShadColorScheme scheme,
+    ShadTextTheme tt,
+  ) {
+    final selected = _tab == index;
+    return Expanded(
+      child: AnimatedContainer(
+        duration: AppMotion.fast,
+        decoration: BoxDecoration(
+          color: selected ? scheme.card : const Color(0x00000000),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          border: Border.all(
+            color: selected ? scheme.border : const Color(0x00000000),
           ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.gutter,
-              AppSpacing.md,
-              AppSpacing.gutter,
-              120,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: AnimatedSwitcher(
-                duration: AppMotion.fast,
-                child: KeyedSubtree(
-                  key: ValueKey(_tab),
-                  child: switch (_tab) {
-                    0 => _OverviewTab(
-                      car: car,
-                      healthScore: calculateHealthScore(
-                        partVM.parts.map((p) => {'status': p.status}).toList(),
+        ),
+        child: Semantics(
+          button: true,
+          selected: selected,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              key: ValueKey('car-detail-tab-$index'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                setState(() => _tab = index);
+              },
+              child: SizedBox(
+                height: 40,
+                width: double.infinity,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Text(
+                      label,
+                      style: tt.small.copyWith(
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: selected
+                            ? scheme.foreground
+                            : scheme.mutedForeground,
                       ),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    1 => ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.card),
-                      child: SizedBox(
-                        height: (MediaQuery.sizeOf(context).height * 0.64)
-                            .clamp(440.0, 680.0),
-                        child: const MaintenanceScreen(),
-                      ),
-                    ),
-                    _ => _DetailsTab(car: car),
-                  },
+                  ),
                 ),
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -223,6 +279,7 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
         button: true,
         child: AppButton(
           isOutlined: true,
+          isText: true,
           color: scheme.card,
           border: Border.all(color: scheme.border),
           width: AppIconSize.hero,
@@ -234,14 +291,76 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
     );
   }
 
-  Widget _header(BuildContext context, Car car, ShadColorScheme scheme) {
+  Widget _quickActions(BuildContext context, Car car) {
+    final t = Translations.of(context);
+    final scheme = ShadTheme.of(context).colorScheme;
+    final tt = ShadTheme.of(context).textTheme;
+    Widget item({
+      required dynamic icon,
+      required String label,
+      required VoidCallback onTap,
+    }) {
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+          child: AppCard(
+            onTap: onTap,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xxs,
+              vertical: AppSpacing.sm,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                HugeIcon(
+                  icon: icon,
+                  size: AppIconSize.md,
+                  color: scheme.primary,
+                ),
+                const VGap(AppSpacing.xs),
+                Text(
+                  label,
+                  style: tt.small.copyWith(fontWeight: FontWeight.w600),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        item(
+          icon: HugeIcons.strokeRoundedHealth,
+          label: t.common.health,
+          onTap: () => context.push('/health?carId=${car.id}'),
+        ),
+        item(
+          icon: HugeIcons.strokeRoundedWrench01,
+          label: t.services.services,
+          onTap: () => setState(() => _tab = 1),
+        ),
+      ],
+    );
+  }
+
+  Widget _vehicleSummary(
+    BuildContext context,
+    Car car,
+    ShadColorScheme scheme,
+  ) {
     final t = Translations.of(context);
     final tt = ShadTheme.of(context).textTheme;
     final locale = Localizations.localeOf(context).languageCode;
     final statusColor =
         statusColorsFor(ShadTheme.of(context).brightness)[car.status] ??
         scheme.mutedForeground;
-    final hasImage = car.image != null && car.image!.isNotEmpty;
+    final photoUrl = resolveMediaUrl(car.image);
+    final plate = car.licensePlate.trim();
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -250,245 +369,301 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
         AppSpacing.gutter,
         0,
       ),
-      child: HeroCard(
-        padding: EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(AppRadius.hero),
-              ),
-              child: Stack(
-                children: [
-                  AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: hasImage
-                        ? Image.network(
-                            car.image!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => _fallback(scheme, car),
-                          )
-                        : _fallback(scheme, car),
-                  ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: DecoratedBox(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < AppBreakpoint.compact;
+          final photoHeight = (constraints.maxWidth * (compact ? .68 : .46))
+              .clamp(190.0, 320.0);
+
+          return AppCard(
+            padding: EdgeInsets.zero,
+            radius: AppRadius.card,
+            showShadow: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  key: const ValueKey('car-detail-photo-hero'),
+                  height: photoHeight,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (photoUrl == null)
+                        _photoPlaceholder(context, showLabel: true)
+                      else
+                        Image.network(
+                          photoUrl,
+                          key: const ValueKey('car-detail-photo-image'),
+                          fit: BoxFit.cover,
+                          cacheWidth: 960,
+                          gaplessPlayback: true,
+                          semanticLabel: '${car.make} ${car.model}',
+                          loadingBuilder: (context, child, progress) =>
+                              progress == null
+                              ? child
+                              : _photoPlaceholder(context, showLabel: false),
+                          errorBuilder: (context, error, stackTrace) =>
+                              _photoPlaceholder(context, showLabel: true),
+                        ),
+                      const DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            stops: const [0.0, 0.35, 1.0],
-                            colors: [
-                              const Color(0x33000000),
-                              const Color(0x00000000),
-                              const Color(0xE00C0C0E),
-                            ],
+                            stops: [0.28, 1],
+                            colors: [Color(0x00000000), Color(0xD9000000)],
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                  Positioned(
-                    left: AppSpacing.md,
-                    right: AppSpacing.md,
-                    top: AppSpacing.md,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        AppBadge(
-                          label: getStatusLabel(car.status, locale: locale),
-                          color: statusColor,
+                      PositionedDirectional(
+                        top: AppSpacing.sm,
+                        end: AppSpacing.sm,
+                        child: Semantics(
+                          button: true,
+                          label: t.common.uploadPhoto,
+                          child: AppButton(
+                            key: const ValueKey('car-detail-photo-action'),
+                            isText: true,
+                            color: scheme.background.withValues(alpha: .92),
+                            border: Border.all(
+                              color: scheme.border.withValues(alpha: .7),
+                            ),
+                            width: AppIconSize.hero,
+                            height: AppIconSize.hero,
+                            onPressed: () => _pickAndUploadImage(car),
+                            child: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedCamera01,
+                            ),
+                          ),
                         ),
-                        GestureDetector(
-                          onTap: () => _pickAndUploadImage(car),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.sm,
-                              vertical: AppSpacing.xs,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0x99121214),
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.pill,
+                      ),
+                      PositionedDirectional(
+                        start: AppSpacing.md,
+                        end: AppSpacing.md,
+                        bottom: AppSpacing.md,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${car.make} ${car.model}',
+                              style: tt.h3.copyWith(
+                                color: const Color(0xFFFFFFFF),
+                                fontWeight: FontWeight.w800,
+                                height: 1.1,
                               ),
-                              border: Border.all(
-                                color: const Color(0x33FFFFFF),
-                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                            const VGap(AppSpacing.xxs),
+                            Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xxs,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                const HugeIcon(
-                                  icon: HugeIcons.strokeRoundedCamera01,
-                                  size: 14,
-                                  color: Color(0xFFFFFFFF),
-                                ),
-                                const HGap(AppSpacing.xxs),
                                 Text(
-                                  t.common.uploadPhoto,
+                                  '${car.year}  •  ${getFuelTypeLabel(car.fuelType, locale: locale)}  •  ${getTransmissionLabel(car.transmission, locale: locale)}',
                                   style: tt.small.copyWith(
-                                    color: const Color(0xFFFFFFFF),
-                                    fontSize: 11,
+                                    color: const Color(
+                                      0xFFFFFFFF,
+                                    ).withValues(alpha: .88),
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Positioned(
-                    left: AppSpacing.lg,
-                    right: AppSpacing.lg,
-                    bottom: AppSpacing.md,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '${car.make} ${car.model}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: tt.h3.copyWith(
-                                  color: const Color(0xFFFFFFFF),
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.15,
-                                ),
-                              ),
-                              const VGap(4),
-                              Row(
-                                children: [
+                                if (plate.isNotEmpty)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 2,
+                                      horizontal: AppSpacing.xs,
+                                      vertical: AppSpacing.xxs,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0x2EFFFFFF),
+                                      color: const Color(
+                                        0xFFFFFFFF,
+                                      ).withValues(alpha: .16),
                                       borderRadius: BorderRadius.circular(
-                                        AppRadius.pill,
+                                        AppRadius.xs,
+                                      ),
+                                      border: Border.all(
+                                        color: const Color(
+                                          0xFFFFFFFF,
+                                        ).withValues(alpha: .24),
                                       ),
                                     ),
                                     child: Text(
-                                      car.year.toString(),
+                                      plate,
                                       style: tt.small.copyWith(
                                         color: const Color(0xFFFFFFFF),
                                         fontWeight: FontWeight.w700,
-                                        fontSize: 11,
                                       ),
                                     ),
                                   ),
-                                  const HGap(AppSpacing.xs),
-                                  Flexible(
-                                    child: Text(
-                                      car.licensePlate.isNotEmpty
-                                          ? car.licensePlate
-                                          : car.vin,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: tt.small.copyWith(
-                                        color: const Color(0xE0FFFFFF),
-                                        fontWeight: FontWeight.w600,
-                                        letterSpacing: 0.4,
-                                      ),
-                                    ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.all(
+                    compact ? AppSpacing.sm : AppSpacing.md,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          AppBadge(
+                            label: getStatusLabel(car.status, locale: locale),
+                            color: statusColor,
+                          ),
+                          if (car.isMaintenanceDue)
+                            AppBadge(
+                              label: t.common.dueSoon,
+                              color: StatusColors.maintenance,
+                            ),
+                        ],
+                      ),
+                      const ShadSeparator.horizontal(
+                        margin: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                      ),
+                      LayoutBuilder(
+                        builder: (context, statConstraints) {
+                          final columns = statConstraints.maxWidth < 420
+                              ? 2
+                              : 3;
+                          final gap = AppSpacing.xs;
+                          final statWidth =
+                              (statConstraints.maxWidth - gap * (columns - 1)) /
+                              columns;
+
+                          return Wrap(
+                            spacing: gap,
+                            runSpacing: gap,
+                            children: [
+                              SizedBox(
+                                width: statWidth,
+                                child: _summaryStat(
+                                  context,
+                                  label: t.common.mileage,
+                                  value: formatMileage(
+                                    car.mileage,
+                                    compact: true,
                                   ),
-                                ],
+                                ),
+                              ),
+                              SizedBox(
+                                width: statWidth,
+                                child: _summaryStat(
+                                  context,
+                                  label: t.catalog.engine,
+                                  value: car.engine.isNotEmpty
+                                      ? car.engine
+                                      : '—',
+                                ),
+                              ),
+                              SizedBox(
+                                width: statWidth,
+                                child: _summaryStat(
+                                  context,
+                                  label: t.garage.fuelType,
+                                  value: getFuelTypeLabel(
+                                    car.fuelType,
+                                    locale: locale,
+                                  ),
+                                ),
                               ),
                             ],
-                          ),
-                        ),
-                        if (car.isMaintenanceDue) ...[
-                          const HGap(AppSpacing.sm),
-                          AppBadge(
-                            label: t.common.dueSoon,
-                            color: StatusColors.maintenance,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: AppButton(
-                      isOutlined: true,
-                      height: 46,
-                      onPressed: () => _showEditSheet(car),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const HugeIcon(
-                            icon: HugeIcons.strokeRoundedEdit02,
-                            size: AppIconSize.sm,
-                          ),
-                          const HGap(AppSpacing.xs),
-                          Flexible(
-                            child: Text(
-                              t.common.edit,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
+                          );
+                        },
                       ),
-                    ),
+                    ],
                   ),
-                  const HGap(AppSpacing.sm),
-                  Expanded(
-                    child: AppButton(
-                      height: 46,
-                      onPressed: () => context.push('/health?carId=${car.id}'),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const HugeIcon(
-                            icon: HugeIcons.strokeRoundedHealth,
-                            size: AppIconSize.sm,
-                          ),
-                          const HGap(AppSpacing.xs),
-                          Flexible(
-                            child: Text(
-                              t.common.health,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _photoPlaceholder(BuildContext context, {required bool showLabel}) {
+    final scheme = ShadTheme.of(context).colorScheme;
+    final t = Translations.of(context);
+
+    return ColoredBox(
+      color: scheme.muted.withValues(alpha: .65),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            HugeIcon(
+              icon: HugeIcons.strokeRoundedCar01,
+              size: 64,
+              color: scheme.primary.withValues(alpha: .72),
+            ),
+            if (showLabel) ...[
+              const VGap(AppSpacing.xs),
+              Text(
+                t.common.addVehiclePhoto,
+                style: ShadTheme.of(context).textTheme.small.copyWith(
+                  color: scheme.foreground,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
-  Widget _fallback(ShadColorScheme scheme, Car car) {
-    return GestureDetector(
-      onTap: () => _pickAndUploadImage(car),
-      child: ColoredBox(
-        color: scheme.muted,
-        child: Center(
-          child: HugeIcon(
-            icon: HugeIcons.strokeRoundedCar01,
-            size: AppSpacing.giant,
-            color: scheme.mutedForeground.withValues(alpha: 0.65),
+  Widget _summaryStat(
+    BuildContext context, {
+    required String label,
+    required String value,
+  }) {
+    final tt = ShadTheme.of(context).textTheme;
+    final scheme = ShadTheme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.muted.withValues(alpha: .35),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: scheme.border.withValues(alpha: .65)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: tt.small.copyWith(
+              fontSize: 10,
+              color: scheme.mutedForeground,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-        ),
+          const VGap(AppSpacing.xxs),
+          Text(
+            value,
+            style: tabularStyle(
+              tt.small.copyWith(
+                fontWeight: FontWeight.w800,
+                color: scheme.foreground,
+              ),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
   }
@@ -1105,112 +1280,101 @@ class _OverviewTab extends StatelessWidget {
     final t = Translations.of(context);
     final scheme = ShadTheme.of(context).colorScheme;
     final tt = ShadTheme.of(context).textTheme;
-    final locale = Localizations.localeOf(context).languageCode;
-    final progress = car.serviceProgress.clamp(0.0, 1.0);
-    final progressColor = car.isMaintenanceDue
+    final healthColor = healthScore >= 75
+        ? StatusColors.active
+        : healthScore >= 45
         ? StatusColors.maintenance
-        : scheme.primary;
-    final parsedColor = _parseHexColor(car.color);
-    final colorLabel = car.colorName.isNotEmpty ? car.colorName : car.color;
+        : scheme.destructive;
+    final healthLabel = healthScore >= 75
+        ? t.garage.excellent
+        : healthScore >= 45
+        ? t.garage.fair
+        : t.garage.poor;
+
+    final locale = Localizations.localeOf(context).languageCode;
+    final interval = car.serviceInterval > 0 ? car.serviceInterval : 10000;
+    final intervalProgress = (car.mileage % interval) / interval;
+    final remainingKm = interval - (car.mileage % interval);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: MetricTile(
-                label: t.common.mileage,
-                value: formatMileage(car.mileage),
-                icon: const HugeIcon(
-                  icon: HugeIcons.strokeRoundedDashboardSpeed01,
+        HeroCard(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          glowColor: healthColor,
+          child: Row(
+            children: [
+              CircularScoreGauge(
+                score: healthScore,
+                color: healthColor,
+                size: 76,
+                strokeWidth: 7,
+              ),
+              const HGap(AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.common.health,
+                      style: tt.small.copyWith(
+                        color: scheme.mutedForeground,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const VGap(AppSpacing.xxs),
+                    Text(
+                      healthLabel,
+                      style: tt.h4.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const VGap(AppSpacing.xxs),
+                    Text(
+                      car.isMaintenanceDue
+                          ? t.common.dueSoon
+                          : t.garage.dashboardSubtitle,
+                      style: tt.small.copyWith(
+                        color: car.isMaintenanceDue
+                            ? StatusColors.maintenance
+                            : scheme.mutedForeground,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
               ),
-            ),
-            const HGap(AppSpacing.md),
-            Expanded(
-              child: MetricTile(
-                label: t.common.health,
-                value: '$healthScore%',
-                icon: const HugeIcon(icon: HugeIcons.strokeRoundedFavourite),
-                accent: getHealthColor(healthScore),
-              ),
-            ),
-          ],
-        ),
-        const VGap(AppSpacing.lg),
+            ],
+          ),
+        ).animate().fadeIn(duration: AppMotion.fast).slideY(begin: .03, end: 0),
+        const VGap(AppSpacing.md),
         AppCard(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: progressColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Center(
-                      child: HugeIcon(
-                        icon: HugeIcons.strokeRoundedDashboardSpeed01,
-                        size: 18,
-                        color: progressColor,
-                      ),
-                    ),
-                  ),
-                  const HGap(AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      t.services.schedule,
-                      style: tt.large.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  if (car.isMaintenanceDue)
-                    AppBadge(
-                      label: t.common.dueSoon,
-                      color: StatusColors.maintenance,
-                    )
-                  else
-                    AppBadge(
-                      label: '${(progress * 100).round()}%',
-                      color: scheme.primary,
-                    ),
-                ],
-              ),
-              const VGap(AppSpacing.md),
               ProgressMeter(
-                value: progress,
-                label: formatMileage(car.serviceInterval),
-                color: progressColor,
+                label: t.garage.serviceInterval,
+                value: car.isMaintenanceDue ? 1.0 : intervalProgress,
+                color: car.isMaintenanceDue
+                    ? StatusColors.maintenance
+                    : scheme.primary,
               ),
-            ],
-          ),
-        ),
-        const VGap(AppSpacing.xl),
-        SectionHeader(title: t.common.specs),
-        AppCard(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            children: [
+              const VGap(AppSpacing.sm),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: _SpecGridItem(
-                      label: t.catalog.engine,
-                      value: car.engine,
-                    ),
+                  Text(
+                    t.services.nextServiceDue,
+                    style: tt.muted,
                   ),
-                  const HGap(AppSpacing.md),
-                  Expanded(
-                    child: _SpecGridItem(
-                      label: t.common.transmission,
-                      value: getTransmissionLabel(
-                        car.transmission,
-                        locale: locale,
+                  Text(
+                    formatMileage(remainingKm, compact: true),
+                    style: tabularStyle(
+                      tt.small.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: car.isMaintenanceDue
+                            ? StatusColors.maintenance
+                            : scheme.foreground,
                       ),
                     ),
                   ),
@@ -1219,193 +1383,213 @@ class _OverviewTab extends StatelessWidget {
               const ShadSeparator.horizontal(
                 margin: EdgeInsets.symmetric(vertical: AppSpacing.md),
               ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _SpecGridItem(
-                      label: t.catalog.fuel,
-                      value: getFuelTypeLabel(car.fuelType, locale: locale),
-                    ),
-                  ),
-                  const HGap(AppSpacing.md),
-                  Expanded(
-                    child: _SpecGridItem(
-                      label: t.common.year,
-                      value: car.year.toString(),
-                    ),
-                  ),
-                ],
+              InfoRow(
+                label: t.common.transmission,
+                value: getTransmissionLabel(car.transmission, locale: locale),
               ),
-              const ShadSeparator.horizontal(
-                margin: EdgeInsets.symmetric(vertical: AppSpacing.md),
-              ),
-              _SpecGridItem(
-                label: t.common.colorName,
-                value: colorLabel,
-                leading: parsedColor != null
-                    ? _ColorSwatchDot(color: parsedColor, size: 16)
-                    : null,
+              InfoRow(
+                label: t.garage.fuelType,
+                value: getFuelTypeLabel(car.fuelType, locale: locale),
               ),
             ],
           ),
-        ),
-        const VGap(AppSpacing.xl),
-        SectionHeader(title: t.common.vinRegistration),
-        AppCard(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            children: [
-              _CopyableCodeRow(
-                label: t.garage.vin,
-                value: car.vin.isNotEmpty ? car.vin : t.common.notAvailable,
-                isCopyable: car.vin.isNotEmpty,
-                letterSpacing: 0.7,
-              ),
-              const ShadSeparator.horizontal(
-                margin: EdgeInsets.symmetric(vertical: AppSpacing.md),
-              ),
-              _CopyableCodeRow(
-                label: t.garage.licensePlate,
-                value: car.licensePlate,
-                isCopyable: car.licensePlate.isNotEmpty,
-                isPlateStyle: true,
-              ),
-            ],
-          ),
-        ),
-      ],
-    ).animate().fadeIn(duration: 220.ms);
-  }
-}
-
-class _SpecGridItem extends StatelessWidget {
-  const _SpecGridItem({required this.label, required this.value, this.leading});
-
-  final String label;
-  final String value;
-  final Widget? leading;
-
-  @override
-  Widget build(BuildContext context) {
-    final tt = ShadTheme.of(context).textTheme;
-    final scheme = ShadTheme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: tt.small.copyWith(
-            color: scheme.mutedForeground,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const VGap(AppSpacing.xxs),
-        Row(
-          children: [
-            if (leading != null) ...[leading!, const HGap(AppSpacing.xs)],
-            Expanded(
-              child: Text(
-                value.isEmpty ? '-' : value,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: tt.large.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ],
-        ),
+        ).animate(delay: 40.ms).fadeIn(duration: AppMotion.fast),
       ],
     );
   }
 }
 
-class _CopyableCodeRow extends StatelessWidget {
-  const _CopyableCodeRow({
-    required this.label,
-    required this.value,
-    this.isCopyable = false,
-    this.isPlateStyle = false,
-    this.letterSpacing,
-  });
-
-  final String label;
-  final String value;
-  final bool isCopyable;
-  final bool isPlateStyle;
-  final double? letterSpacing;
+class _ServicesTab extends StatelessWidget {
+  const _ServicesTab({required this.carId});
+  final String carId;
 
   @override
   Widget build(BuildContext context) {
-    final tt = ShadTheme.of(context).textTheme;
+    final t = Translations.of(context);
+    final vm = context.watch<MaintenanceViewModel>();
     final scheme = ShadTheme.of(context).colorScheme;
-    final display = value.isEmpty ? '-' : value;
+    final tt = ShadTheme.of(context).textTheme;
+    final records = vm.records.where((r) => r.carId == carId).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final recent = records.take(5).toList();
 
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: tt.small.copyWith(
-                  color: scheme.mutedForeground,
+        Row(
+          children: [
+            Expanded(child: SectionHeader(title: t.services.services)),
+            AppButton(
+              isOutlined: true,
+              height: 38,
+              onPressed: () => context.push('/services/add?carId=$carId'),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const HugeIcon(icon: HugeIcons.strokeRoundedAdd01, size: 16),
+                  const HGap(6),
+                  Text(t.common.add),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const VGap(AppSpacing.sm),
+        if (vm.isLoading && records.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(AppSpacing.lg),
+            child: Center(child: AppLoader()),
+          )
+        else if (records.isEmpty)
+          AppCard(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: scheme.muted,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Center(
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedWrench01,
+                      size: 24,
+                      color: scheme.mutedForeground,
+                    ),
+                  ),
+                ),
+                const VGap(AppSpacing.sm),
+                Text(
+                  t.services.noUpcomingMaintenance,
+                  style: tt.small.copyWith(fontWeight: FontWeight.w700),
+                  textAlign: TextAlign.center,
+                ),
+                const VGap(AppSpacing.md),
+                AppPrimaryButton(
+                  label: t.services.addMaintenance,
+                  onPressed: () => context.push('/services/add?carId=$carId'),
+                ),
+              ],
+            ),
+          )
+        else ...[
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var i = 0; i < recent.length; i++) ...[
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () =>
+                        context.push('/services/${recent[i].id}?carId=$carId'),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Center(
+                              child: HugeIcon(
+                                icon: HugeIcons.strokeRoundedWrench01,
+                                size: 18,
+                                color: scheme.primary,
+                              ),
+                            ),
+                          ),
+                          const HGap(AppSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  recent[i].title.isNotEmpty
+                                      ? recent[i].title
+                                      : recent[i].type,
+                                  style: tt.small.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const VGap(2),
+                                Text(
+                                  formatDate(
+                                    recent[i].date,
+                                    locale: Localizations.localeOf(
+                                      context,
+                                    ).languageCode,
+                                  ),
+                                  style: tt.muted.copyWith(fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const HGap(AppSpacing.sm),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                formatCurrency(recent[i].cost),
+                                style: tt.small.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              if (recent[i].mileage != null)
+                                Text(
+                                  formatMileage(
+                                    recent[i].mileage!,
+                                    compact: true,
+                                  ),
+                                  style: tt.muted.copyWith(fontSize: 11),
+                                ),
+                            ],
+                          ),
+                          const HGap(4),
+                          HugeIcon(
+                            icon: HugeIcons.strokeRoundedArrowRight01,
+                            size: 16,
+                            color: scheme.mutedForeground,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (i != recent.length - 1)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        left: AppSpacing.md + 38 + AppSpacing.sm,
+                      ),
+                      child: ShadSeparator.horizontal(margin: EdgeInsets.zero),
+                    ),
+                ],
+              ],
+            ),
+          ),
+          if (records.length > recent.length) ...[
+            const VGap(AppSpacing.sm),
+            AppButton(
+              isText: true,
+              onPressed: () => context.go('/services'),
+              child: Text(
+                t.common.details,
+                style: TextStyle(
+                  color: scheme.primary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const VGap(AppSpacing.xs),
-              if (isPlateStyle && value.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.muted.withValues(alpha: 0.7),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: scheme.border),
-                  ),
-                  child: Text(
-                    display,
-                    style: tt.large.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                )
-              else
-                Text(
-                  display,
-                  style: tt.large.copyWith(
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: letterSpacing,
-                  ),
-                ),
-            ],
-          ),
-        ),
-        if (isCopyable)
-          AppButton(
-            isOutlined: true,
-            width: 38,
-            height: 38,
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: value));
-              if (!context.mounted) return;
-              ShadToaster.of(context).show(
-                ShadToast(
-                  description: Text(Translations.of(context).common.success),
-                ),
-              );
-            },
-            child: HugeIcon(
-              icon: HugeIcons.strokeRoundedCopy01,
-              size: 16,
-              color: scheme.primary,
             ),
-          ),
+          ],
+        ],
       ],
     );
   }
@@ -1430,6 +1614,64 @@ class _DetailsTab extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        SectionHeader(title: t.common.basicInformation),
+        AppCard(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            children: [
+              _DetailRow(t.common.year, car.year.toString()),
+              const ShadSeparator.horizontal(
+                margin: EdgeInsets.symmetric(vertical: AppSpacing.md),
+              ),
+              _DetailRow(
+                t.garage.licensePlate,
+                car.licensePlate.isEmpty ? '—' : car.licensePlate,
+              ),
+              const ShadSeparator.horizontal(
+                margin: EdgeInsets.symmetric(vertical: AppSpacing.md),
+              ),
+              _DetailRow(t.garage.vin, car.vin.isEmpty ? '—' : car.vin),
+              const ShadSeparator.horizontal(
+                margin: EdgeInsets.symmetric(vertical: AppSpacing.md),
+              ),
+              _DetailRow(
+                t.catalog.engine,
+                car.engine.isEmpty ? '—' : car.engine,
+              ),
+              const ShadSeparator.horizontal(
+                margin: EdgeInsets.symmetric(vertical: AppSpacing.md),
+              ),
+              _DetailRow(
+                t.common.color,
+                car.colorName.isNotEmpty
+                    ? car.colorName
+                    : (car.color.isNotEmpty ? car.color : '—'),
+              ),
+              const ShadSeparator.horizontal(
+                margin: EdgeInsets.symmetric(vertical: AppSpacing.md),
+              ),
+              _DetailRow(
+                t.common.transmission,
+                getTransmissionLabel(car.transmission, locale: locale),
+              ),
+              const ShadSeparator.horizontal(
+                margin: EdgeInsets.symmetric(vertical: AppSpacing.md),
+              ),
+              _DetailRow(
+                t.garage.fuelType,
+                getFuelTypeLabel(car.fuelType, locale: locale),
+              ),
+              const ShadSeparator.horizontal(
+                margin: EdgeInsets.symmetric(vertical: AppSpacing.md),
+              ),
+              _DetailRow(
+                t.garage.serviceInterval,
+                formatMileage(car.serviceInterval, compact: true),
+              ),
+            ],
+          ),
+        ),
+        const VGap(AppSpacing.lg),
         SectionHeader(title: t.common.systemMetadata),
         AppCard(
           padding: const EdgeInsets.all(AppSpacing.lg),

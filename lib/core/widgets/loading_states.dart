@@ -1,4 +1,6 @@
-import 'package:flutter/cupertino.dart';
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../app/theme/racing_theme.dart';
@@ -7,26 +9,85 @@ import 'app_button.dart';
 import 'app_card.dart';
 import 'app_spacing.dart';
 
-class AppLoader extends StatelessWidget {
+class AppLoader extends StatefulWidget {
   const AppLoader({super.key, this.size = 24, this.color});
 
   final double size;
   final Color? color;
 
   @override
+  State<AppLoader> createState() => _AppLoaderState();
+}
+
+class _AppLoaderState extends State<AppLoader>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = ShadTheme.of(context).colorScheme;
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Center(
-        child: CupertinoActivityIndicator(
-          radius: size * 0.35,
-          color: color ?? scheme.primary,
+    final color = widget.color ?? scheme.primary;
+    return RepaintBoundary(
+      child: SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) {
+            return Transform.rotate(
+              angle: _controller.value * math.pi * 2,
+              child: CustomPaint(
+                painter: _SpinnerPainter(color: color),
+              ),
+            );
+          },
         ),
       ),
     );
   }
+}
+
+class _SpinnerPainter extends CustomPainter {
+  const _SpinnerPainter({required this.color});
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = (size.width * 0.12).clamp(2.0, 3.5);
+    final rect = Offset.zero & size;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round
+      ..color = color;
+    final bg = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..color = color.withValues(alpha: 0.18);
+    final inset = stroke / 2;
+    final arcRect = rect.deflate(inset);
+    canvas.drawArc(arcRect, 0, math.pi * 2, false, bg);
+    canvas.drawArc(arcRect, -math.pi / 2, math.pi * 1.2, false, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SpinnerPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class AppSkeleton extends StatefulWidget {
@@ -69,28 +130,30 @@ class _AppSkeletonState extends State<AppSkeleton>
   @override
   Widget build(BuildContext context) {
     final scheme = ShadTheme.of(context).colorScheme;
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        final t = _controller.value;
-        final base = scheme.muted;
-        final highlight = Color.alphaBlend(
-          scheme.foreground.withValues(alpha: 0.06),
-          scheme.muted,
-        );
-        return Container(
-          width: widget.width,
-          height: widget.height,
-          decoration: BoxDecoration(
-            shape: widget.shape,
-            borderRadius: widget.shape == BoxShape.circle
-                ? null
-                : (widget.borderRadius ??
-                      BorderRadius.circular(AppRadius.badge)),
-            color: Color.lerp(base, highlight, t),
-          ),
-        );
-      },
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final t = _controller.value;
+          final base = scheme.muted;
+          final highlight = Color.alphaBlend(
+            scheme.foreground.withValues(alpha: 0.06),
+            scheme.muted,
+          );
+          return Container(
+            width: widget.width,
+            height: widget.height,
+            decoration: BoxDecoration(
+              shape: widget.shape,
+              borderRadius: widget.shape == BoxShape.circle
+                  ? null
+                  : (widget.borderRadius ??
+                        BorderRadius.circular(AppRadius.badge)),
+              color: Color.lerp(base, highlight, t),
+            ),
+          );
+        },
+      ),
     );
   }
 }

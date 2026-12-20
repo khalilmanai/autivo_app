@@ -6,8 +6,9 @@ import 'app_spacing.dart';
 
 /// A consistent, theme-driven card for Autivo.
 ///
-/// Supports solid fill, gradients, borders, shadows, glow, and tap handling.
-class AppCard extends StatelessWidget {
+/// Supports solid fill, gradients, borders, brightness-aware shadows, glow,
+/// and tactile press feedback when [onTap] is provided.
+class AppCard extends StatefulWidget {
   const AppCard({
     required this.child,
     super.key,
@@ -40,45 +41,56 @@ class AppCard extends StatelessWidget {
   final Color? accent;
 
   @override
+  State<AppCard> createState() => _AppCardState();
+}
+
+class _AppCardState extends State<AppCard> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    final scheme = ShadTheme.of(context).colorScheme;
-    final glowColor = accent ?? scheme.primary;
+    final theme = ShadTheme.of(context);
+    final scheme = theme.colorScheme;
+    final glowColor = widget.accent ?? scheme.primary;
 
     Widget card = Container(
-      width: width,
-      height: height,
-      margin: margin,
+      width: widget.width,
+      height: widget.height,
+      margin: widget.margin,
       decoration: BoxDecoration(
-        color: gradient == null ? (color ?? scheme.card) : null,
-        gradient: gradient,
-        borderRadius: BorderRadius.circular(radius),
-        border: border ?? Border.all(color: scheme.border),
-        boxShadow: showShadow ? AppElevation.card : null,
+        color: widget.gradient == null ? (widget.color ?? scheme.card) : null,
+        gradient: widget.gradient,
+        borderRadius: BorderRadius.circular(widget.radius),
+        border: widget.border ?? Border.all(color: scheme.border),
+        boxShadow: widget.showShadow ? AppElevation.cardFor(theme.brightness) : null,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: BorderRadius.circular(widget.radius),
         child: Padding(
-          padding: padding ?? const EdgeInsets.all(AppSpacing.lg),
-          child: child,
+          padding: widget.padding ?? const EdgeInsets.all(AppSpacing.lg),
+          child: widget.child,
         ),
       ),
     );
 
-    if (showGlow) {
+    if (widget.showGlow) {
       card = Stack(
         children: [
           card,
           Positioned.fill(
             child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(-0.8, -1),
-                    radius: 1.2,
-                    colors: [
-                      glowColor.withValues(alpha: 0.15),
-                      const Color(0x00000000),
-                    ],
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(widget.radius),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(-0.8, -1),
+                      radius: 1.2,
+                      colors: [
+                        glowColor.withValues(alpha: 0.14),
+                        const Color(0x00000000),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -88,13 +100,22 @@ class AppCard extends StatelessWidget {
       );
     }
 
-    if (onTap == null) return card;
+    if (widget.onTap == null) return card;
+
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
-        onTap: onTap,
+        onTap: widget.onTap,
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
         behavior: HitTestBehavior.opaque,
-        child: card,
+        child: AnimatedScale(
+          scale: _pressed ? 0.985 : 1.0,
+          duration: AppMotion.instant,
+          curve: AppMotion.enter,
+          child: card,
+        ),
       ),
     );
   }
@@ -144,9 +165,11 @@ class StatCard extends StatelessWidget {
           const VGap(AppSpacing.md),
           Text(
             value,
-            style: theme.textTheme.h3.copyWith(
-              fontWeight: FontWeight.w800,
-              color: scheme.foreground,
+            style: tabularStyle(
+              theme.textTheme.h3.copyWith(
+                fontWeight: FontWeight.w800,
+                color: scheme.foreground,
+              ),
             ),
           ),
           const VGap(AppSpacing.xxs),
@@ -198,6 +221,7 @@ class GradientCard extends StatelessWidget {
     return AppCard(
       onTap: onTap,
       padding: padding,
+      radius: radius ?? AppRadius.md,
       gradient: gradient ?? AppGradients.primary,
       border: Border.all(
         color: ShadTheme.of(
@@ -234,19 +258,13 @@ class HeroCard extends StatelessWidget {
     final glow = glowColor ?? scheme.primary;
     return AppCard(
       onTap: onTap,
-      padding: EdgeInsets.zero,
+      padding: padding ?? const EdgeInsets.all(AppSpacing.xl),
       gradient: gradient ?? AppGradients.glass(scheme),
-      border: Border.all(color: glow.withValues(alpha: 0.2)),
+      border: Border.all(color: glow.withValues(alpha: 0.24)),
       showGlow: showGlow,
+      showShadow: true,
       accent: glow,
-      child: Stack(
-        children: [
-          Padding(
-            padding: padding ?? const EdgeInsets.all(AppSpacing.xl),
-            child: child,
-          ),
-        ],
-      ),
+      child: child,
     );
   }
 }
@@ -291,8 +309,8 @@ class ProgressCard extends StatelessWidget {
               ),
               Text(
                 value,
-                style: theme.textTheme.small.copyWith(
-                  fontWeight: FontWeight.w700,
+                style: tabularStyle(
+                  theme.textTheme.small.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -335,7 +353,7 @@ class AppBadge extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 8 : 10,
-        vertical: compact ? 4 : 6,
+        vertical: compact ? 3 : 5,
       ),
       decoration: BoxDecoration(
         color: outline
@@ -344,18 +362,22 @@ class AppBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius ?? AppRadius.pill),
         border: Border.all(
           color: outline
-              ? (destructive ? scheme.destructive : c.withValues(alpha: 0.24))
+              ? (destructive ? scheme.destructive : c.withValues(alpha: 0.28))
               : c.withValues(alpha: 0.24),
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[Icon(icon, size: 12, color: c), const HGap(4)],
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: c),
+            const HGap(4),
+          ],
           Text(
             label,
             style: ShadTheme.of(context).textTheme.small.copyWith(
               color: destructive ? scheme.destructive : c,
+              fontSize: compact ? AppTextScale.muted : AppTextScale.small,
               fontWeight: FontWeight.w700,
             ),
           ),

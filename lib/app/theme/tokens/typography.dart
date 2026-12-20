@@ -28,6 +28,11 @@ TextStyle appTextStyle({
   );
 }
 
+/// Returns [base] with tabular lining figures so metrics, costs, and
+/// countdowns align cleanly without horizontal jitter.
+TextStyle tabularStyle(TextStyle base) =>
+    base.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+
 /// Heading sizes.
 class AppTextScale {
   const AppTextScale._();

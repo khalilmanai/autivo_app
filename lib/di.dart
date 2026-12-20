@@ -1,4 +1,4 @@
-import 'package:dio/dio.dart';
+﻿import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 
@@ -7,8 +7,12 @@ import 'core/localization/locale_controller.dart';
 import 'core/localization/theme_controller.dart';
 import 'core/network/api_client.dart';
 import 'core/network/log_redactor.dart';
+import 'core/storage/db_key_service.dart';
 import 'core/storage/prefs_service.dart';
 import 'core/storage/secure_storage_service.dart';
+import 'core/sync/connectivity_service.dart';
+import 'core/sync/sync_service.dart';
+import 'core/sync/sync_status.dart';
 import 'data/datasources/remote/auth_api.dart';
 import 'data/datasources/remote/car_api.dart';
 import 'data/datasources/remote/car_part_api.dart';
@@ -16,6 +20,8 @@ import 'data/datasources/remote/catalog_api.dart';
 import 'data/datasources/remote/health_api.dart';
 import 'data/datasources/remote/maintenance_api.dart';
 import 'data/datasources/remote/user_api.dart';
+import 'data/local/local_database.dart';
+import 'data/local/outbox_dao.dart';
 import 'data/repositories/repositories_impl.dart';
 import 'domain/repositories/repositories.dart';
 import 'domain/usecases/usecases.dart';
@@ -42,6 +48,29 @@ Future<void> setupDependencies() async {
   getIt.registerLazySingleton<PrefsService>(() => PrefsService());
   getIt.registerLazySingleton<LocaleController>(() => LocaleController());
   getIt.registerLazySingleton<ThemeController>(() => ThemeController());
+  getIt.registerLazySingleton<DbKeyService>(() => DbKeyService());
+
+  // Local DB (app-sandboxed cache + outbox)
+  final localDb = LocalDatabase(getIt<DbKeyService>());
+  await localDb.init();
+  getIt.registerSingleton<LocalDatabase>(localDb);
+  getIt.registerLazySingleton<OutboxDao>(
+    () => OutboxDao(getIt<LocalDatabase>()),
+  );
+
+  final connectivity = ConnectivityService();
+  await connectivity.init();
+  getIt.registerSingleton<ConnectivityService>(connectivity);
+  getIt.registerLazySingleton<SyncStatus>(() => SyncStatus());
+  getIt.registerLazySingleton<SyncService>(
+    () => SyncService(
+      connectivity: getIt<ConnectivityService>(),
+      status: getIt<SyncStatus>(),
+      db: getIt<LocalDatabase>(),
+      outbox: getIt<OutboxDao>(),
+      storage: getIt<SecureStorageService>(),
+    ),
+  );
 
   // Dio
   final dio = Dio(
@@ -82,9 +111,7 @@ Future<void> setupDependencies() async {
   authInterceptor.setDio(dio);
   dio.interceptors.add(authInterceptor);
   if (kDebugMode) {
-    // Debug-only, and still redacted: `flutter run` output ends up in bug
-    // reports, CI logs and shared terminals, none of which should ever contain
-    // an Authorization header or a password.
+    // Debug-only, and still redacted.
     dio.interceptors.add(
       LogInterceptor(
         request: true,
@@ -108,13 +135,25 @@ Future<void> setupDependencies() async {
     () => UserRepository(getIt<UserApi>()),
   );
   getIt.registerLazySingleton<ICarRepository>(
-    () => CarRepository(getIt<CarApi>()),
+    () => CarRepository(
+      getIt<CarApi>(),
+      getIt<LocalDatabase>(),
+      getIt<SecureStorageService>(),
+      getIt<ConnectivityService>(),
+      getIt<SyncService>(),
+    ),
   );
   getIt.registerLazySingleton<ICarPartRepository>(
     () => CarPartRepository(getIt<CarPartApi>()),
   );
   getIt.registerLazySingleton<IMaintenanceRepository>(
-    () => MaintenanceRepository(getIt<MaintenanceApi>()),
+    () => MaintenanceRepository(
+      getIt<MaintenanceApi>(),
+      getIt<LocalDatabase>(),
+      getIt<SecureStorageService>(),
+      getIt<ConnectivityService>(),
+      getIt<SyncService>(),
+    ),
   );
   getIt.registerLazySingleton<ICatalogRepository>(
     () => CatalogRepository(getIt<CatalogApi>()),
@@ -263,6 +302,7 @@ Future<void> setupDependencies() async {
       getIt<ResetPasswordUseCase>(),
       getIt<GoogleSignInUseCase>(),
       getIt<SecureStorageService>(),
+      getIt<LocaleController>(),
     ),
   );
 
@@ -326,3 +366,21 @@ Future<void> setupDependencies() async {
     () => DiagnosticsViewModel(getIt<CheckHealthUseCase>()),
   );
 }
+
+/// Replays whatever a previous session left in the outbox.
+///
+/// Sync normally starts on a new write or on a connectivity transition, so
+/// without this an app that restarts *with* the network already up would keep
+/// queued changes sitting locally until the user happened to edit something.
+///
+/// Not meant to be awaited before `runApp`: it can sit on network timeouts.
+/// The repositories are resolved first because their constructors are what
+/// register the per-entity replay handlers — they are lazy singletons, so
+/// nothing has created them by this point.
+Future<void> drainOutboxOnStartup() {
+  getIt<ICarRepository>();
+  getIt<IMaintenanceRepository>();
+  return getIt<SyncService>().syncNow();
+}
+
+

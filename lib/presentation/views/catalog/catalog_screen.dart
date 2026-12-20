@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../app/theme/index.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/utils/api_error_localizer.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
@@ -12,6 +14,7 @@ import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_spacing.dart';
+import '../../../core/widgets/dashboard_widgets.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/loading_states.dart';
 import '../../../data/models/catalog.dart';
@@ -30,10 +33,12 @@ class CatalogScreen extends StatefulWidget {
 
 class _CatalogScreenState extends State<CatalogScreen> {
   int _tab = 0;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final vm = context.read<CatalogViewModel>();
       if (widget.pickerMode) {
         vm.clearSelection();
@@ -46,6 +51,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
+    final vm = context.watch<CatalogViewModel>();
+    final hasBreadcrumb =
+        vm.selectedMake != null ||
+        vm.selectedModel != null ||
+        vm.selectedYear != null;
+
     return AppScaffold(
       title: widget.pickerMode
           ? t.catalog.selectVehicle
@@ -87,14 +98,31 @@ class _CatalogScreenState extends State<CatalogScreen> {
               ],
             ),
           ),
-          const VGap(AppSpacing.sm),
+          if (hasBreadcrumb) ...[
+            const VGap(AppSpacing.xs),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+              child: _SelectionBreadcrumbs(
+                make: vm.selectedMake,
+                model: vm.selectedModel,
+                year: vm.selectedYear,
+                onTapMake: () => setState(() => _tab = 0),
+                onTapModel: () => setState(() => _tab = 1),
+                onClear: () {
+                  vm.clearSelection();
+                  setState(() => _tab = 0);
+                },
+              ),
+            ),
+          ],
+          const VGap(AppSpacing.xs),
           Expanded(
             child: AnimatedSwitcher(
               duration: AppMotion.fast,
               child: KeyedSubtree(
                 key: ValueKey(_tab),
                 child: switch (_tab) {
-                  0 => _MakesTab(
+                  0 => _CatalogMakesView(
                     onPick: (make) {
                       final vm = context.read<CatalogViewModel>();
                       vm.clearSelection();
@@ -102,7 +130,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       setState(() => _tab = 1);
                     },
                   ),
-                  1 => _ModelsTab(
+                  1 => _CatalogModelsView(
                     onPick: (model) => _showYearSelector(context, model),
                     onBack: () => setState(() => _tab = 0),
                   ),
@@ -169,13 +197,88 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     ]);
                     if (mounted) setState(() => _tab = 2);
                   },
-                  child: Text('$year'),
+                  child: Text(
+                    '$year',
+                    style: tabularStyle(
+                      const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 );
               },
             );
           },
         ),
       ),
+    );
+  }
+}
+
+class _SelectionBreadcrumbs extends StatelessWidget {
+  const _SelectionBreadcrumbs({
+    required this.make,
+    required this.model,
+    required this.year,
+    required this.onTapMake,
+    required this.onTapModel,
+    required this.onClear,
+  });
+
+  final String? make;
+  final String? model;
+  final int? year;
+  final VoidCallback onTapMake;
+  final VoidCallback onTapModel;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ShadTheme.of(context).colorScheme;
+    final t = Translations.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xxs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (make != null)
+                GestureDetector(
+                  onTap: onTapMake,
+                  child: AppBadge(label: make!, compact: true),
+                ),
+              if (model != null) ...[
+                HugeIcon(
+                  icon: HugeIcons.strokeRoundedArrowRight01,
+                  size: 12,
+                  color: scheme.mutedForeground,
+                ),
+                GestureDetector(
+                  onTap: onTapModel,
+                  child: AppBadge(label: model!, compact: true),
+                ),
+              ],
+              if (year != null) ...[
+                HugeIcon(
+                  icon: HugeIcons.strokeRoundedArrowRight01,
+                  size: 12,
+                  color: scheme.mutedForeground,
+                ),
+                AppBadge(label: '$year', outline: true, compact: true),
+              ],
+            ],
+          ),
+        ),
+        AppButton(
+          isText: true,
+          height: 32,
+          onPressed: onClear,
+          child: Text(
+            t.catalog.clearSearch,
+            style: TextStyle(fontSize: AppTextScale.small, color: scheme.primary),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -196,232 +299,164 @@ void _popVehicleSelection(BuildContext context, CatalogViewModel vm) {
   );
 }
 
-class _MakesTab extends StatefulWidget {
+class _CatalogMakesView extends StatelessWidget {
+  const _CatalogMakesView({required this.onPick});
   final ValueChanged<String> onPick;
-  const _MakesTab({required this.onPick});
-  @override
-  State<_MakesTab> createState() => _MakesTabState();
-}
-
-class _MakesTabState extends State<_MakesTab> {
-  final _search = TextEditingController();
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final vm = context.watch<CatalogViewModel>();
-    final scheme = ShadTheme.of(context).colorScheme;
-    final makes = vm.filteredMakes;
-    if (_search.text != vm.makeQuery) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final v = context.read<CatalogViewModel>().makeQuery;
-        if (_search.text != v) {
-          _search.value = TextEditingValue(
-            text: v,
-            selection: TextSelection.collapsed(offset: v.length),
-          );
-        }
-      });
-    }
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(AppSpacing.gutter),
-          child: AppSearchField(
-            controller: _search,
-            hint: t.catalog.searchMakes,
-            onChanged: vm.setMakeQuery,
-          ),
-        ),
-        Expanded(
-          child: vm.isLoading
-              ? const Center(child: AppLoader())
-              : vm.makes.isEmpty
-              ? (vm.error != null
-                    ? ErrorState(
-                        title: t.common.error,
-                        message: localizeApiError(
-                          vm.error!.code,
-                          t,
-                          fallback: t.errors.unknownError,
-                        ),
-                        onRetry: vm.loadMakes,
-                      )
-                    : EmptyState(
-                        title: t.catalog.noMakesFound,
-                        icon: LucideIcons.searchX,
-                      ))
-              : makes.isEmpty
-              ? EmptyState(
-                  title: t.catalog.noResults,
-                  subtitle: t.catalog.nothingMatches,
-                  icon: LucideIcons.searchX,
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.gutter,
-                    0,
-                    AppSpacing.gutter,
-                    AppSpacing.giant * 2,
-                  ),
-                  itemCount: makes.length,
-                  separatorBuilder: (_, _) => const VGap(AppSpacing.sm),
-                  itemBuilder: (context, i) {
-                    final make = makes[i];
-                    return AppCard(
-                      onTap: () => widget.onPick(make),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.md,
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: scheme.primary.withValues(alpha: .1),
-                              borderRadius: BorderRadius.circular(AppRadius.badge),
-                            ),
-                            child: Center(
-                              child: HugeIcon(
-                                icon: HugeIcons.strokeRoundedCar01,
-                                size: AppIconSize.md,
-                                color: scheme.primary,
-                              ),
-                            ),
-                          ),
-                          const HGap(AppSpacing.md),
-                          Expanded(
-                            child: Text(
-                              make,
-                              style: ShadTheme.of(context).textTheme.small
-                                  .copyWith(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                          HugeIcon(
-                            icon: HugeIcons.strokeRoundedArrowRight01,
-                            size: AppIconSize.sm,
-                            color: scheme.mutedForeground,
-                          ),
-                        ],
-                      ),
-                    ).animate(delay: (20 * i).ms).fadeIn(duration: 180.ms);
-                  },
-                ),
-        ),
-      ],
+    return _CatalogListTab(
+      items: vm.filteredMakes,
+      allEmpty: vm.makes.isEmpty,
+      isLoading: vm.isLoading,
+      error: vm.error,
+      query: vm.makeQuery,
+      searchHint: t.catalog.searchMakes,
+      emptyTitle: t.catalog.noMakesFound,
+      icon: HugeIcons.strokeRoundedCar01,
+      onQueryChanged: vm.setMakeQuery,
+      onRetry: vm.loadMakes,
+      onPick: onPick,
     );
   }
 }
 
-class _ModelsTab extends StatefulWidget {
+class _CatalogModelsView extends StatelessWidget {
+  const _CatalogModelsView({required this.onPick, required this.onBack});
   final ValueChanged<String> onPick;
   final VoidCallback onBack;
-  const _ModelsTab({required this.onPick, required this.onBack});
-  @override
-  State<_ModelsTab> createState() => _ModelsTabState();
-}
-
-class _ModelsTabState extends State<_ModelsTab> {
-  final _search = TextEditingController();
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final vm = context.watch<CatalogViewModel>();
-    final scheme = ShadTheme.of(context).colorScheme;
     final make = vm.selectedMake;
     if (make == null) {
       return EmptyState(
         title: t.catalog.selectMake,
         icon: LucideIcons.arrowLeft,
+        action: AppButton(
+          isOutlined: true,
+          onPressed: onBack,
+          label: t.catalog.makes,
+        ),
       );
     }
-    final models = vm.filteredModels;
-    if (_search.text != vm.modelQuery) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final v = context.read<CatalogViewModel>().modelQuery;
-        if (_search.text != v) {
-          _search.value = TextEditingValue(
-            text: v,
-            selection: TextSelection.collapsed(offset: v.length),
-          );
-        }
-      });
+    return _CatalogListTab(
+      items: vm.filteredModels,
+      allEmpty: vm.models.isEmpty,
+      isLoading: vm.isLoading,
+      error: vm.error,
+      query: vm.modelQuery,
+      searchHint: t.catalog.searchModels,
+      emptyTitle: t.catalog.noModelsFound,
+      icon: HugeIcons.strokeRoundedCar02,
+      onQueryChanged: vm.setModelQuery,
+      onRetry: () => vm.loadModels(make),
+      onPick: onPick,
+    );
+  }
+}
+
+class _CatalogListTab extends StatefulWidget {
+  const _CatalogListTab({
+    required this.items,
+    required this.allEmpty,
+    required this.isLoading,
+    required this.error,
+    required this.query,
+    required this.searchHint,
+    required this.emptyTitle,
+    required this.icon,
+    required this.onQueryChanged,
+    required this.onRetry,
+    required this.onPick,
+  });
+
+  final List<String> items;
+  final bool allEmpty;
+  final bool isLoading;
+  final ApiException? error;
+  final String query;
+  final String searchHint;
+  final String emptyTitle;
+  final dynamic icon;
+  final ValueChanged<String> onQueryChanged;
+  final VoidCallback onRetry;
+  final ValueChanged<String> onPick;
+
+  @override
+  State<_CatalogListTab> createState() => _CatalogListTabState();
+}
+
+class _CatalogListTabState extends State<_CatalogListTab> {
+  final _search = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _search.text = widget.query;
+  }
+
+  @override
+  void didUpdateWidget(covariant _CatalogListTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_search.text != widget.query) {
+      _search.value = TextEditingValue(
+        text: widget.query,
+        selection: TextSelection.collapsed(offset: widget.query.length),
+      );
     }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Translations.of(context);
+    final scheme = ShadTheme.of(context).colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.gutter,
-            0,
+            AppSpacing.xs,
             AppSpacing.gutter,
-            8,
+            AppSpacing.md,
           ),
-          child: Row(
-            children: [
-              AppBadge(label: make),
-              const HGap(AppSpacing.xs),
-              Expanded(
-                child: Text(
-                  t.catalog.models,
-                  style: ShadTheme.of(
-                    context,
-                  ).textTheme.small.copyWith(fontWeight: FontWeight.w700),
-                ),
-              ),
-              AppButton(
-                isText: true,
-                onPressed: () {
-                  vm.clearSelection();
-                  widget.onBack();
-                },
-                child: Text(t.catalog.clearSearch),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
           child: AppSearchField(
             controller: _search,
-            hint: t.catalog.searchModels,
-            onChanged: vm.setModelQuery,
+            hint: widget.searchHint,
+            onChanged: widget.onQueryChanged,
           ),
         ),
-        const VGap(AppSpacing.sm),
         Expanded(
-          child: vm.isLoading
+          child: widget.isLoading
               ? const Center(child: AppLoader())
-              : vm.models.isEmpty
-              ? (vm.error != null
+              : widget.allEmpty
+              ? (widget.error != null
                     ? ErrorState(
                         title: t.common.error,
                         message: localizeApiError(
-                          vm.error!.code,
+                          widget.error!.code,
                           t,
                           fallback: t.errors.unknownError,
                         ),
-                        onRetry: () => vm.loadModels(make),
+                        onRetry: widget.onRetry,
                       )
                     : EmptyState(
-                        title: t.catalog.noModelsFound,
+                        title: widget.emptyTitle,
                         icon: LucideIcons.searchX,
                       ))
-              : models.isEmpty
+              : widget.items.isEmpty
               ? EmptyState(
                   title: t.catalog.noResults,
                   subtitle: t.catalog.nothingMatches,
@@ -434,37 +469,31 @@ class _ModelsTabState extends State<_ModelsTab> {
                     AppSpacing.gutter,
                     AppSpacing.giant * 2,
                   ),
-                  itemCount: models.length,
+                  itemCount: widget.items.length,
                   separatorBuilder: (_, _) => const VGap(AppSpacing.sm),
                   itemBuilder: (context, i) {
-                    final model = models[i];
-                    return AppCard(
-                      onTap: () => widget.onPick(model),
+                    final item = widget.items[i];
+                    final card = AppCard(
+                      onTap: () => widget.onPick(item),
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.md,
                         vertical: AppSpacing.md,
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: scheme.secondary.withValues(alpha: .12),
-                              borderRadius: BorderRadius.circular(AppRadius.badge),
-                            ),
-                            child: Center(
-                              child: HugeIcon(
-                                icon: HugeIcons.strokeRoundedCar02,
-                                size: AppIconSize.md,
-                                color: scheme.primary,
-                              ),
+                          IconBadge(
+                            size: 40,
+                            color: scheme.primary,
+                            iconWidget: HugeIcon(
+                              icon: widget.icon,
+                              size: AppIconSize.md,
+                              color: scheme.primary,
                             ),
                           ),
                           const HGap(AppSpacing.md),
                           Expanded(
                             child: Text(
-                              model,
+                              item,
                               style: ShadTheme.of(context).textTheme.small
                                   .copyWith(fontWeight: FontWeight.w700),
                             ),
@@ -476,7 +505,11 @@ class _ModelsTabState extends State<_ModelsTab> {
                           ),
                         ],
                       ),
-                    ).animate(delay: (20 * i).ms).fadeIn(duration: 180.ms);
+                    );
+                    if (reduceMotion) return card;
+                    return card
+                        .animate(delay: (i.clamp(0, 6) * 20).ms)
+                        .fadeIn(duration: AppMotion.fast);
                   },
                 ),
         ),
@@ -489,12 +522,14 @@ class _SpecsTab extends StatelessWidget {
   final bool pickerMode;
   final VoidCallback onBack;
   const _SpecsTab({required this.pickerMode, required this.onBack});
+
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final vm = context.watch<CatalogViewModel>();
     final tt = ShadTheme.of(context).textTheme;
     final scheme = ShadTheme.of(context).colorScheme;
+    final locale = Localizations.localeOf(context).languageCode;
     if (vm.selectedMake == null || vm.selectedModel == null) {
       return EmptyState(
         title: t.catalog.selectModelFirst,
@@ -502,49 +537,60 @@ class _SpecsTab extends StatelessWidget {
       );
     }
     final canUse = pickerMode && vm.selectedYear != null;
+
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.gutter),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.gutter,
+        AppSpacing.sm,
+        AppSpacing.gutter,
+        AppSpacing.giant * 2,
+      ),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        HeroCard(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
-                  Text(
-                    '${vm.selectedMake} ${vm.selectedModel}',
-                    style: tt.h4.copyWith(fontWeight: FontWeight.w800),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${vm.selectedMake} ${vm.selectedModel}',
+                          style: tt.h4.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const VGap(2),
+                        Text(
+                          '${t.catalog.yearLabel} ${vm.selectedYear ?? '--'}',
+                          style: tt.muted,
+                        ),
+                      ],
+                    ),
                   ),
-                  Text(
-                    '${t.catalog.yearLabel} ${vm.selectedYear ?? '--'}',
-                    style: tt.muted,
+                  AppButton(
+                    isText: true,
+                    onPressed: () {
+                      vm.clearSelection();
+                      onBack();
+                    },
+                    child: Text(t.catalog.startOver),
                   ),
                 ],
               ),
-            ),
-            AppButton(
-              isText: true,
-              onPressed: () {
-                vm.clearSelection();
-                onBack();
-              },
-              child: Text(t.catalog.startOver),
-            ),
-          ],
-        ),
-        if (canUse) ...[
-          const VGap(AppSpacing.sm),
-          AppPrimaryButton(
-            label: t.catalog.useThisVehicle,
-            onPressed: () => _popVehicleSelection(context, vm),
+              if (canUse) ...[
+                const VGap(AppSpacing.md),
+                AppPrimaryButton(
+                  label: t.catalog.useThisVehicle,
+                  onPressed: () => _popVehicleSelection(context, vm),
+                ),
+              ],
+            ],
           ),
-        ],
-        const VGap(AppSpacing.md),
-        Text(
-          t.catalog.configurations,
-          style: tt.large.copyWith(fontWeight: FontWeight.w700),
         ),
-        const VGap(AppSpacing.sm),
+        const VGap(AppSpacing.xl),
+        SectionHeader(title: t.catalog.configurations),
         if (vm.isLoading)
           const Center(child: AppLoader())
         else if (vm.configurations.isEmpty)
@@ -563,54 +609,78 @@ class _SpecsTab extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '${c.yearFrom} - ${c.yearTo}',
-                          style: tt.small.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: scheme.primary,
+                          '${c.yearFrom} – ${c.yearTo}',
+                          style: tabularStyle(
+                            tt.small.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: scheme.primary,
+                            ),
                           ),
                         ),
                       ),
-                      AppBadge(outline: true, label: c.market),
+                      AppBadge(outline: true, label: c.market, compact: true),
                     ],
                   ),
-                  const VGap(AppSpacing.xs),
-                  Text(
-                    '${t.catalog.engines}: ${c.engines.map((e) => e.name).join(', ')}',
-                    style: tt.muted,
+                  const VGap(AppSpacing.sm),
+                  InfoRow(
+                    label: t.catalog.engines,
+                    value: c.engines.map((e) => e.name).join(', '),
                   ),
-                  const VGap(AppSpacing.xxs),
-                  Text(
-                    '${t.catalog.transmissions}: ${c.transmissions.map((e) => e.name).join(', ')}',
-                    style: tt.muted,
+                  InfoRow(
+                    label: t.catalog.transmissions,
+                    value: c.transmissions.map((e) => e.name).join(', '),
                   ),
                 ],
               ),
             ),
         ],
-        const VGap(AppSpacing.md),
-        Text(
-          t.catalog.engines,
-          style: tt.large.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const VGap(AppSpacing.sm),
+        const VGap(AppSpacing.lg),
+        SectionHeader(title: t.catalog.engines),
         if (!vm.isLoading && vm.engines.isEmpty)
           EmptyState(title: t.catalog.noEngines, icon: LucideIcons.cpu)
         else ...[
           for (final e in vm.engines)
             AppCard(
               margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: Text(
-                '${e.name} • ${e.displacementCc}cc • ${e.cylinders} cyl • ${e.powerHp} HP • ${e.fuelType}',
-                style: tt.small,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    e.name,
+                    style: tt.small.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const VGap(AppSpacing.xs),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      AppBadge(
+                        label: '${e.displacementCc} cc',
+                        outline: true,
+                        compact: true,
+                      ),
+                      AppBadge(
+                        label: '${e.cylinders} cyl',
+                        outline: true,
+                        compact: true,
+                      ),
+                      AppBadge(
+                        label: '${e.powerHp} HP',
+                        compact: true,
+                      ),
+                      AppBadge(
+                        label: getFuelTypeLabel(e.fuelType, locale: locale),
+                        color: StatusColors.active,
+                        compact: true,
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
         ],
-        const VGap(AppSpacing.md),
-        Text(
-          t.catalog.transmissions,
-          style: tt.large.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const VGap(AppSpacing.sm),
+        const VGap(AppSpacing.lg),
+        SectionHeader(title: t.catalog.transmissions),
         if (!vm.isLoading && vm.transmissions.isEmpty)
           EmptyState(
             title: t.catalog.noTransmissions,
@@ -620,9 +690,29 @@ class _SpecsTab extends StatelessWidget {
           for (final tr in vm.transmissions)
             AppCard(
               margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: Text(
-                '${tr.name} • ${tr.type} • ${tr.gears} ${t.catalog.gearsUnit}',
-                style: tt.small,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr.name,
+                          style: tt.small.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const VGap(2),
+                        Text(
+                          getTransmissionLabel(tr.type, locale: locale),
+                          style: tt.muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                  AppBadge(
+                    label: '${tr.gears} ${t.catalog.gearsUnit}',
+                    compact: true,
+                  ),
+                ],
               ),
             ),
         ],
@@ -643,6 +733,7 @@ class _VehicleSpecsTabState extends State<_VehicleSpecsTab> {
   bool _loading = false;
   String? _error;
   String? _key;
+
   String? _selectionKey(CatalogViewModel vm) {
     final m = vm.selectedMake, mo = vm.selectedModel, y = vm.selectedYear;
     if (m == null || mo == null || y == null) return null;
@@ -675,6 +766,7 @@ class _VehicleSpecsTabState extends State<_VehicleSpecsTab> {
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final vm = context.watch<CatalogViewModel>();
+    final locale = Localizations.localeOf(context).languageCode;
     final key = _selectionKey(vm);
     if (key == null) {
       return EmptyState(
@@ -691,21 +783,34 @@ class _VehicleSpecsTabState extends State<_VehicleSpecsTab> {
     return AppRefresh(
       onRefresh: () => _load(vm),
       child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.gutter),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.gutter,
+          AppSpacing.sm,
+          AppSpacing.gutter,
+          AppSpacing.giant * 2,
+        ),
         children: [
-          Text(
-            '${vm.selectedMake} ${vm.selectedModel} ${vm.selectedYear}',
-            style: ShadTheme.of(
-              context,
-            ).textTheme.h4.copyWith(fontWeight: FontWeight.w800),
-          ),
-          if (canUse) ...[
-            const VGap(AppSpacing.sm),
-            AppPrimaryButton(
-              label: t.catalog.useThisVehicle,
-              onPressed: () => _popVehicleSelection(context, vm),
+          HeroCard(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${vm.selectedMake} ${vm.selectedModel} ${vm.selectedYear}',
+                  style: ShadTheme.of(
+                    context,
+                  ).textTheme.h4.copyWith(fontWeight: FontWeight.w800),
+                ),
+                if (canUse) ...[
+                  const VGap(AppSpacing.md),
+                  AppPrimaryButton(
+                    label: t.catalog.useThisVehicle,
+                    onPressed: () => _popVehicleSelection(context, vm),
+                  ),
+                ],
+              ],
             ),
-          ],
+          ),
           const VGap(AppSpacing.md),
           if (_loading)
             const Center(child: AppLoader())
@@ -735,14 +840,30 @@ class _VehicleSpecsTabState extends State<_VehicleSpecsTab> {
                       ].where((p) => p.trim().isNotEmpty).join(' • '),
                       style: ShadTheme.of(
                         context,
-                      ).textTheme.small.copyWith(fontWeight: FontWeight.w800),
+                      ).textTheme.large.copyWith(fontWeight: FontWeight.w800),
                     ),
-                    const VGap(AppSpacing.xs),
-                    Text('${t.catalog.fuel}: ${s.fuelType}'),
-                    Text('${t.catalog.drivetrain}: ${s.driveType}'),
-                    Text('${t.common.transmission}: ${s.transmission}'),
-                    Text(
-                      '${t.common.engine}: ${s.engineCc ?? '--'} cc / ${s.engineCylinders ?? '--'} cyl',
+                    const VGap(AppSpacing.sm),
+                    const ShadSeparator.horizontal(),
+                    const VGap(AppSpacing.sm),
+                    InfoRow(
+                      label: t.catalog.fuel,
+                      value: getFuelTypeLabel(s.fuelType, locale: locale),
+                    ),
+                    InfoRow(
+                      label: t.catalog.drivetrain,
+                      value: _drivetrainLabel(s.driveType, t),
+                    ),
+                    InfoRow(
+                      label: t.common.transmission,
+                      value: getTransmissionLabel(
+                        s.transmission,
+                        locale: locale,
+                      ),
+                    ),
+                    InfoRow(
+                      label: t.common.engine,
+                      value:
+                          '${s.engineCc ?? '--'} cc / ${s.engineCylinders ?? '--'} cyl',
                     ),
                   ],
                 ),
@@ -752,4 +873,16 @@ class _VehicleSpecsTabState extends State<_VehicleSpecsTab> {
       ),
     );
   }
+}
+
+String _drivetrainLabel(String value, Translations translations) {
+  final normalized = value.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
+  return switch (normalized) {
+    'fwd' || 'frontwheeldrive' => translations.catalog.frontWheelDrive,
+    'rwd' || 'rearwheeldrive' => translations.catalog.rearWheelDrive,
+    'awd' || 'allwheeldrive' => translations.catalog.allWheelDrive,
+    '4wd' || '4x4' || 'fourwheeldrive' => translations.catalog.fourWheelDrive,
+    '2wd' || 'twowheeldrive' => translations.catalog.twoWheelDrive,
+    _ => value,
+  };
 }

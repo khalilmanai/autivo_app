@@ -4,9 +4,9 @@
 /// To regenerate, run: `dart run slang`
 ///
 /// Locales: 3
-/// Strings: 888 (296 per locale)
+/// Strings: 903 (301 per locale)
 ///
-/// Built on 2026-12-11 at 18:34 UTC
+/// Built on 2026-12-13 at 11:16 UTC
 
 // coverage:ignore-file
 // ignore_for_file: type=lint, unused_import

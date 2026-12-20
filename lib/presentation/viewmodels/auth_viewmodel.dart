@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/localization/locale_controller.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/storage/prefs_service.dart';
 import '../../core/storage/secure_storage_service.dart';
@@ -18,6 +19,7 @@ class AuthViewModel extends ChangeNotifier {
   final ResetPasswordUseCase _resetPasswordUseCase;
   final GoogleSignInUseCase _googleSignInUseCase;
   final SecureStorageService _storage;
+  final LocaleController _localeController;
 
   AuthViewModel(
     this._registerUseCase,
@@ -29,6 +31,7 @@ class AuthViewModel extends ChangeNotifier {
     this._resetPasswordUseCase,
     this._googleSignInUseCase,
     this._storage,
+    this._localeController,
   );
 
   bool _isLoading = false;
@@ -36,12 +39,14 @@ class AuthViewModel extends ChangeNotifier {
   UserProfile? _user;
   AuthTokens? _tokens;
   bool _isAuthenticated = false;
+  bool _isOfflineSession = false;
 
   bool get isLoading => _isLoading;
   ApiException? get error => _error;
   UserProfile? get user => _user;
   AuthTokens? get tokens => _tokens;
   bool get isAuthenticated => _isAuthenticated;
+  bool get isOfflineSession => _isOfflineSession;
 
   Map<String, String> get fieldErrors {
     if (_error?.details == null) return {};
@@ -56,6 +61,27 @@ class AuthViewModel extends ChangeNotifier {
   void _setError(ApiException? error) {
     _error = error;
     notifyListeners();
+  }
+
+  bool _isNetworkError(ApiException? e) {
+    if (e == null) return false;
+    return e.code == ErrorCodes.networkError || e.code == ErrorCodes.timeout;
+  }
+
+  bool _isAuthInvalid(ApiException? e) {
+    if (e == null) return false;
+    const codes = {
+      ErrorCodes.invalidRefreshToken,
+      ErrorCodes.expiredRefreshToken,
+      ErrorCodes.refreshTokenReuseDetected,
+      ErrorCodes.authenticationRequired,
+      ErrorCodes.accessTokenExpired,
+      ErrorCodes.invalidAccessToken,
+      ErrorCodes.userNotFound,
+      ErrorCodes.accountInactive,
+      ErrorCodes.invalidCredentials,
+    };
+    return codes.contains(e.code) || e.statusCode == 401 || e.statusCode == 403;
   }
 
   Future<bool> register({
@@ -84,6 +110,8 @@ class AuthViewModel extends ChangeNotifier {
       _user = result.data!.user;
       _tokens = result.data!.tokens;
       _isAuthenticated = true;
+      _isOfflineSession = false;
+      await _syncDisplayPreferences();
       await _saveAuth();
       notifyListeners();
       return true;
@@ -107,6 +135,8 @@ class AuthViewModel extends ChangeNotifier {
       _user = result.data!.user;
       _tokens = result.data!.tokens;
       _isAuthenticated = true;
+      _isOfflineSession = false;
+      await _syncDisplayPreferences();
       await _saveAuth();
       notifyListeners();
       return true;
@@ -150,6 +180,8 @@ class AuthViewModel extends ChangeNotifier {
         _user = result.data!.user;
         _tokens = result.data!.tokens;
         _isAuthenticated = true;
+        _isOfflineSession = false;
+        await _syncDisplayPreferences();
         await _saveAuth();
         notifyListeners();
         return true;
@@ -162,7 +194,7 @@ class AuthViewModel extends ChangeNotifier {
       _setError(
         ApiException(
           code: ErrorCodes.unknownError,
-          message: 'Google sign-in failed: $e',
+          message: 'Google sign-in failed: ',
         ),
       );
       return false;
@@ -176,10 +208,11 @@ class AuthViewModel extends ChangeNotifier {
 
     // Check if token is expired
     if (await _storage.isAccessTokenExpired()) {
-      final refreshed = await refreshToken();
+      final refreshed = await refreshToken(keepSessionOnNetworkError: true);
       if (!refreshed) {
         _setLoading(false);
-        return false;
+        // refreshToken decided whether to keep/clear session.
+        return _isAuthenticated;
       }
     }
 
@@ -188,18 +221,59 @@ class AuthViewModel extends ChangeNotifier {
 
     if (result.isSuccess) {
       _user = result.data;
+      _isOfflineSession = false;
+      await _storage.saveCachedProfile(_user!.toJson());
+      await _syncDisplayPreferences();
       notifyListeners();
       return true;
     } else {
       _setError(result.error);
-      await _clearAuth();
-      return false;
+      // Offline-safe: keep local session when network is unavailable.
+      if (_isNetworkError(result.error)) {
+        _isOfflineSession = true;
+        await _restoreCachedProfileIfNeeded();
+        notifyListeners();
+        return _isAuthenticated;
+      }
+      if (_isAuthInvalid(result.error)) {
+        await _clearAuth();
+        return false;
+      }
+      // Unknown server error: keep session, use cached profile if present.
+      _isOfflineSession = true;
+      await _restoreCachedProfileIfNeeded();
+      notifyListeners();
+      return _isAuthenticated;
     }
   }
 
-  Future<bool> refreshToken() async {
+  Future<void> _restoreCachedProfileIfNeeded() async {
+    if (_user != null) return;
+    final cached = await _storage.getCachedProfile();
+    if (cached == null) return;
+    try {
+      _user = UserProfile.fromJson(cached);
+      await _syncDisplayPreferences();
+    } catch (_) {}
+  }
+
+  Future<void> _syncDisplayPreferences() async {
+    final user = _user;
+    if (user == null) return;
+    final preferences = user.preferences;
+    await _localeController.updatePreferences(
+      language: preferences.language,
+      distanceUnit: preferences.distanceUnit,
+      currency: preferences.currency,
+    );
+  }
+
+  Future<bool> refreshToken({bool keepSessionOnNetworkError = false}) async {
     final refreshToken = await _storage.getRefreshToken();
-    if (refreshToken == null) return false;
+    if (refreshToken == null) {
+      if (!keepSessionOnNetworkError) await _clearAuth();
+      return false;
+    }
 
     final result = await _refreshTokenUseCase(refreshToken);
     if (result.isSuccess) {
@@ -210,11 +284,22 @@ class AuthViewModel extends ChangeNotifier {
         accessTokenExpiresIn: _tokens!.accessTokenExpiresIn,
         refreshTokenExpiresAt: _tokens!.refreshTokenExpiresAt,
       );
+      _isOfflineSession = false;
       return true;
     }
 
     _setError(result.error);
-    await _clearAuth();
+    if (keepSessionOnNetworkError && _isNetworkError(result.error)) {
+      _isOfflineSession = true;
+      notifyListeners();
+      return false;
+    }
+    if (_isAuthInvalid(result.error) || !keepSessionOnNetworkError) {
+      await _clearAuth();
+    } else {
+      _isOfflineSession = true;
+      notifyListeners();
+    }
     return false;
   }
 
@@ -259,7 +344,10 @@ class AuthViewModel extends ChangeNotifier {
     _setLoading(true);
 
     final refreshToken = await _storage.getRefreshToken();
-    await _logoutUseCase(refreshToken);
+    // Best-effort remote logout; local logout must still happen offline.
+    try {
+      await _logoutUseCase(refreshToken);
+    } catch (_) {}
     await _clearAuth();
 
     _setLoading(false);
@@ -284,6 +372,7 @@ class AuthViewModel extends ChangeNotifier {
       );
       await _storage.saveUserId(_user!.id);
       await _storage.saveUserEmail(_user!.email);
+      await _storage.saveCachedProfile(_user!.toJson());
       await PrefsService.setFirstLaunchDone();
     }
   }
@@ -292,6 +381,7 @@ class AuthViewModel extends ChangeNotifier {
     _user = null;
     _tokens = null;
     _isAuthenticated = false;
+    _isOfflineSession = false;
     await _storage.clearAuth();
     notifyListeners();
   }
@@ -305,6 +395,8 @@ class AuthViewModel extends ChangeNotifier {
       return false;
     }
 
+    // Restore cached profile immediately so app is usable offline.
+    await _restoreCachedProfileIfNeeded();
     _isAuthenticated = true;
     notifyListeners();
 

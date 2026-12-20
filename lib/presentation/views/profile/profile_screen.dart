@@ -1,4 +1,4 @@
-import 'package:flutter/services.dart' show TextInputAction;
+import 'package:flutter/services.dart' show HapticFeedback, TextInputAction;
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -11,13 +11,16 @@ import '../../../app/theme/index.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/api_error_localizer.dart';
 import '../../../core/utils/formatters.dart' show StringExtensions;
+import '../../../core/utils/media_url.dart';
 import '../../../core/utils/validators.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_refresh.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/app_spacing.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/dashboard_widgets.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/loading_states.dart';
 import '../../../data/models/user.dart' show UserProfile;
@@ -39,9 +42,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => context.read<UserViewModel>().loadProfile(),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final userVM = context.read<UserViewModel>();
+      // The profile tab fetches from the network only. Offline, AuthViewModel
+      // has already restored the cached profile during splash, so seed it
+      // first: otherwise the tab renders "could not load record" even though
+      // we know exactly who is signed in.
+      final sessionUser = context.read<AuthViewModel>().user;
+      if (sessionUser != null && userVM.user?.id != sessionUser.id) {
+        userVM.updateUser(sessionUser);
+      }
+      userVM.loadProfile();
+    });
   }
 
   @override
@@ -55,26 +67,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final userVM = context.watch<UserViewModel>();
-    final scheme = ShadTheme.of(context).colorScheme;
-    final tt = ShadTheme.of(context).textTheme;
+    final user = userVM.user;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    Widget wrapMotion(Widget child, {int delayMs = 0}) {
+      if (reduceMotion) return child;
+      return child
+          .animate(delay: delayMs.ms)
+          .fadeIn(duration: AppMotion.fast)
+          .slideY(begin: .03, end: 0, curve: AppMotion.enter);
+    }
 
     return AppScaffold(
       title: t.profile.profile,
       actions: [
         AppButton(
           isText: true,
-          width: 40,
-          height: 40,
+          width: AppIconSize.hero,
+          height: AppIconSize.hero,
           onPressed: () => context.push('/profile/settings'),
           child: const HugeIcon(
             icon: HugeIcons.strokeRoundedSettings02,
-            size: 20,
+            size: AppIconSize.md,
           ),
         ),
       ],
-      body: userVM.isLoading && userVM.user == null
+      body: userVM.isLoading && user == null
           ? const Center(child: AppLoader())
-          : userVM.user == null
+          : user == null
           ? EmptyState(
               title: t.common.couldNotLoadRecord,
               icon: LucideIcons.userX,
@@ -86,239 +106,129 @@ class _ProfileScreenState extends State<ProfileScreen> {
           : AppRefresh(
               onRefresh: () => userVM.loadProfile(),
               child: ListView(
-                padding: const EdgeInsets.all(AppSpacing.gutter),
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.gutter,
+                  AppSpacing.md,
+                  AppSpacing.gutter,
+                  AppSpacing.giant * 2,
+                ),
                 children: [
-                  _header(context, userVM.user!, scheme, tt, t)
-                      .animate()
-                      .fadeIn(duration: 260.ms)
-                      .slideY(begin: .04, end: 0),
-                  const VGap(AppSpacing.xl),
-                  Text(
-                    t.profile.settings,
-                    style: tt.large.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  const VGap(AppSpacing.sm),
-                  AppCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        _menu(
-                          context,
-                          HugeIcons.strokeRoundedUserEdit01,
-                          t.profile.profile,
-                          '${userVM.user!.firstName} ${userVM.user!.lastName}'
-                              .trim(),
-                          _showEditProfileSheet,
-                        ),
-                        const ShadSeparator.horizontal(),
-                        _menu(
-                          context,
-                          HugeIcons.strokeRoundedSettings02,
-                          t.profile.settings,
-                          t.profile.preferences,
-                          () => context.push('/profile/settings'),
-                        ),
-                        const ShadSeparator.horizontal(),
-                        _menu(
-                          context,
-                          HugeIcons.strokeRoundedSecurityCheck,
-                          t.profile.security,
-                          t.profile.changePassword,
-                          () => context.push('/profile/security'),
-                        ),
-                      ],
+                  wrapMotion(
+                    _Header(
+                      user: user,
+                      onAvatarTap: _showAvatarSheet,
+                      onEditTap: _showEditProfileSheet,
+                      editLabel: t.common.edit,
+                      activeLabel: t.common.active,
                     ),
-                  ).animate(delay: 60.ms).fadeIn().slideY(begin: .04, end: 0),
-                  const VGap(AppSpacing.xl),
-                  Text(
-                    t.profile.contactSupport,
-                    style: tt.large.copyWith(fontWeight: FontWeight.w800),
                   ),
-                  const VGap(AppSpacing.sm),
-                  AppCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
+                  const VGap(AppSpacing.xl),
+                  SectionHeader(title: t.profile.settings),
+                  wrapMotion(
+                    GroupedCard(
                       children: [
-                        _menu(
-                          context,
-                          HugeIcons.strokeRoundedHelpCircle,
-                          t.profile.contactSupport,
-                          kSupportEmail,
-                          _contactSupport,
-                        ),
-                        const ShadSeparator.horizontal(),
-                        _menu(
-                          context,
-                          HugeIcons.strokeRoundedInformationCircle,
-                          t.profile.about,
-                          t.profile.version,
-                          () => _showAboutDialog(context),
-                        ),
-                      ],
-                    ),
-                  ).animate(delay: 100.ms).fadeIn(),
-                  const VGap(AppSpacing.xl),
-                  AppDestructiveButton(
-                    label: t.profile.logout,
-                    onPressed: () => _confirmLogout(context),
-                  ).animate(delay: 140.ms).fadeIn(),
-                  const VGap(AppSpacing.xl),
-                ],
-              ),
-            ),
-    );
-  }
-
-  Widget _header(
-    BuildContext context,
-    UserProfile user,
-    ShadColorScheme scheme,
-    ShadTextTheme tt,
-    Translations t,
-  ) {
-    return HeroCard(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: Column(
-        children: [
-          GestureDetector(
-            onTap: _showAvatarSheet,
-            child: Stack(
-              alignment: Alignment.bottomRight,
-              children: [
-                Container(
-                  width: 96,
-                  height: 96,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: scheme.muted,
-                    border: Border.all(color: scheme.border),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: user.avatar != null && user.avatar!.isNotEmpty
-                      ? Image.network(
-                          user.avatar!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Center(
-                            child: Text(_initials(user.fullName), style: tt.h3),
+                        GroupedRowTile(
+                          iconWidget: const HugeIcon(
+                            icon: HugeIcons.strokeRoundedUserEdit01,
                           ),
-                        )
-                      : Center(
-                          child: Text(_initials(user.fullName), style: tt.h3),
+                          title: t.common.edit,
+                          subtitle: user.fullName,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            _showEditProfileSheet();
+                          },
                         ),
-                ),
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: scheme.primary,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: scheme.background, width: 2),
-                  ),
-                  child: Center(
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedCamera01,
-                      size: 14,
-                      color: scheme.primaryForeground,
+                        GroupedRowTile(
+                          iconWidget: const HugeIcon(
+                            icon: HugeIcons.strokeRoundedSettings02,
+                          ),
+                          title: t.profile.settings,
+                          subtitle: t.profile.preferences,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            context.push('/profile/settings');
+                          },
+                        ),
+                        GroupedRowTile(
+                          iconWidget: const HugeIcon(
+                            icon: HugeIcons.strokeRoundedSecurityCheck,
+                          ),
+                          title: t.profile.security,
+                          subtitle: t.profile.changePassword,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            context.push('/profile/security');
+                          },
+                        ),
+                      ],
                     ),
+                    delayMs: 40,
                   ),
-                ),
-              ],
-            ),
-          ),
-          const VGap(AppSpacing.md),
-          Text(
-            user.fullName,
-            style: tt.h3.copyWith(fontWeight: FontWeight.w800),
-            textAlign: TextAlign.center,
-          ),
-          const VGap(4),
-          Text(user.email, style: tt.muted, textAlign: TextAlign.center),
-          const VGap(AppSpacing.sm),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: [
-              AppBadge(outline: true, label: user.authProvider.capitalize()),
-              if (user.isEmailVerified) AppBadge(label: t.common.active),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _menu(
-    BuildContext context,
-    dynamic icon,
-    String title,
-    String subtitle,
-    VoidCallback onTap,
-  ) {
-    final scheme = ShadTheme.of(context).colorScheme;
-    final tt = ShadTheme.of(context).textTheme;
-    return AppButton(
-      isText: true,
-      onPressed: onTap,
-      width: double.infinity,
-      height: 72,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: .1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Center(
-                child: HugeIcon(icon: icon, size: 20, color: scheme.primary),
-              ),
-            ),
-            const HGap(AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    title,
-                    style: tt.small.copyWith(fontWeight: FontWeight.w700),
+                  const VGap(AppSpacing.xl),
+                  SectionHeader(title: t.profile.contactSupport),
+                  wrapMotion(
+                    GroupedCard(
+                      children: [
+                        GroupedRowTile(
+                          iconWidget: const HugeIcon(
+                            icon: HugeIcons.strokeRoundedHelpCircle,
+                          ),
+                          title: t.profile.contactSupport,
+                          subtitle: kSupportEmail,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            _contactSupport();
+                          },
+                        ),
+                        GroupedRowTile(
+                          iconWidget: const HugeIcon(
+                            icon: HugeIcons.strokeRoundedInformationCircle,
+                          ),
+                          title: t.profile.about,
+                          subtitle: '${t.profile.version} $kAppVersion',
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            _showAboutDialog(context);
+                          },
+                        ),
+                      ],
+                    ),
+                    delayMs: 80,
                   ),
-                  Text(
-                    subtitle,
-                    style: tt.muted.copyWith(fontSize: 12),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  const VGap(AppSpacing.xl),
+                  wrapMotion(
+                    GroupedCard(
+                      children: [
+                        GroupedRowTile(
+                          iconWidget: const HugeIcon(
+                            icon: HugeIcons.strokeRoundedLogout02,
+                          ),
+                          title: t.profile.logout,
+                          subtitle: user.email,
+                          destructive: true,
+                          trailing: const SizedBox.shrink(),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            _confirmLogout(context);
+                          },
+                        ),
+                      ],
+                    ),
+                    delayMs: 120,
                   ),
                 ],
               ),
             ),
-            HugeIcon(
-              icon: HugeIcons.strokeRoundedArrowRight01,
-              size: 16,
-              color: scheme.mutedForeground,
-            ),
-          ],
-        ),
-      ),
     );
-  }
-
-  String _initials(String name) {
-    final parts = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((e) => e.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) return '?';
-    return parts.take(2).map((e) => e[0].toUpperCase()).join();
   }
 
   Future<void> _pickAvatar() async {
-    final image = await ImagePicker().pickImage(source: ImageSource.gallery);
+    final image = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1024,
+      imageQuality: 85,
+    );
     if (image == null || !mounted) return;
     final userVM = context.read<UserViewModel>();
     final ok = await userVM.uploadAvatar(image);
@@ -335,13 +245,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   String _err(UserViewModel vm) {
     final e = vm.error;
+    final t = Translations.of(context);
     return e == null
-        ? Translations.of(context).common.error
-        : localizeApiError(
-            e.code,
-            Translations.of(context),
-            fallback: Translations.of(context).errors.unknownError,
-          );
+        ? t.common.error
+        : localizeApiError(e.code, t, fallback: t.errors.unknownError);
   }
 
   void _toast(String msg) {
@@ -354,51 +261,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final uri = Uri(scheme: 'mailto', path: kSupportEmail);
     try {
       final launched = await launchUrl(uri);
-      if (!launched && mounted) {
-        _toast(Translations.of(context).common.error);
-      }
+      if (!launched && mounted) _toast(Translations.of(context).common.error);
     } catch (_) {
       if (mounted) _toast(Translations.of(context).common.error);
     }
   }
 
   void _showAvatarSheet() {
+    HapticFeedback.selectionClick();
     final t = Translations.of(context);
     final user = context.read<UserViewModel>().user;
-    showShadSheet<void>(
+    final hasAvatar = user?.avatar != null && user!.avatar!.isNotEmpty;
+
+    AppBottomSheet.show<void>(
       context: context,
-      side: ShadSheetSide.bottom,
-      builder: (ctx) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(t.profile.avatar, style: ShadTheme.of(ctx).textTheme.h4),
-              const VGap(AppSpacing.md),
-              AppPrimaryButton(
+      title: Text(t.profile.avatar),
+      child: Builder(
+        builder: (ctx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppPrimaryButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _pickAvatar();
+              },
+              label: t.common.uploadPhoto,
+            ),
+            if (hasAvatar) ...[
+              const VGap(AppSpacing.sm),
+              AppButton(
+                isOutlined: true,
+                isDestructive: true,
                 onPressed: () {
                   Navigator.pop(ctx);
-                  _pickAvatar();
+                  _removeAvatar();
                 },
-                label: t.common.uploadPhoto,
+                label: t.common.removePhoto,
               ),
-              if (user?.avatar != null && user!.avatar!.isNotEmpty) ...[
-                const VGap(AppSpacing.sm),
-                AppButton(
-                  isOutlined: true,
-                  isDestructive: true,
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _removeAvatar();
-                  },
-                  label: t.common.removePhoto,
-                ),
-              ],
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -411,69 +313,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _firstNameController.text = user.firstName;
     _lastNameController.text = user.lastName;
     context.read<UserViewModel>().clearError();
-    showShadSheet<void>(
+
+    AppBottomSheet.show<void>(
       context: context,
-      side: ShadSheetSide.bottom,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) {
+      title: Text(t.common.edit),
+      child: Builder(
+        builder: (ctx) {
           final vm = ctx.watch<UserViewModel>();
-          return SafeArea(
-            top: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                MediaQuery.viewInsetsOf(ctx).bottom + AppSpacing.lg,
-              ),
-              child: Form(
-                key: _profileFormKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(t.common.edit, style: ShadTheme.of(ctx).textTheme.h4),
-                    const VGap(AppSpacing.md),
-                    AppTextField(
-                      controller: _firstNameController,
-                      label: t.auth.firstName,
-                      textInputAction: TextInputAction.next,
-                      validator: (v) =>
-                          Validators.required(v, fieldName: t.auth.firstName),
-                    ),
-                    const VGap(AppSpacing.md),
-                    AppTextField(
-                      controller: _lastNameController,
-                      label: t.auth.lastName,
-                      textInputAction: TextInputAction.done,
-                      validator: (v) =>
-                          Validators.required(v, fieldName: t.auth.lastName),
-                    ),
-                    const VGap(AppSpacing.lg),
-                    AppPrimaryButton(
-                      label: t.common.save,
-                      isLoading: vm.isLoading,
-                      onPressed: () async {
-                        if (!_profileFormKey.currentState!.validate()) return;
-                        final ok = await context
-                            .read<UserViewModel>()
-                            .updateProfile(
-                              firstName: _firstNameController.text.trim(),
-                              lastName: _lastNameController.text.trim(),
-                            );
-                        if (!ctx.mounted) return;
-                        if (ok) {
-                          Navigator.pop(ctx);
-                          _toast(t.common.updated);
-                        } else {
-                          if (mounted) {
-                            _toast(_err(context.read<UserViewModel>()));
-                          }
-                        }
-                      },
-                    ),
-                  ],
-                ),
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(ctx).bottom,
+            ),
+            child: Form(
+              key: _profileFormKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: AppTextField(
+                          controller: _firstNameController,
+                          label: t.auth.firstName,
+                          textInputAction: TextInputAction.next,
+                          validator: (v) => Validators.required(
+                            v,
+                            fieldName: t.auth.firstName,
+                          ),
+                        ),
+                      ),
+                      const HGap(AppSpacing.md),
+                      Expanded(
+                        child: AppTextField(
+                          controller: _lastNameController,
+                          label: t.auth.lastName,
+                          textInputAction: TextInputAction.done,
+                          validator: (v) => Validators.required(
+                            v,
+                            fieldName: t.auth.lastName,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const VGap(AppSpacing.lg),
+                  AppPrimaryButton(
+                    label: t.common.save,
+                    isLoading: vm.isLoading,
+                    onPressed: () async {
+                      if (!_profileFormKey.currentState!.validate()) return;
+                      final userVM = context.read<UserViewModel>();
+                      final ok = await userVM.updateProfile(
+                        firstName: _firstNameController.text.trim(),
+                        lastName: _lastNameController.text.trim(),
+                      );
+                      if (!ctx.mounted) return;
+                      if (ok) {
+                        Navigator.pop(ctx);
+                        _toast(t.common.updated);
+                      } else {
+                        _toast(_err(userVM));
+                      }
+                    },
+                  ),
+                ],
               ),
             ),
           );
@@ -496,13 +401,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
         child: Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: AppSpacing.sm),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${t.profile.version}: $kAppVersion'),
-              const VGap(4),
-              Text('${t.common.status}: ${t.common.connected}'),
+              InfoRow(label: t.profile.version, value: kAppVersion),
+              const VGap(AppSpacing.xs),
+              InfoRow(label: t.common.status, value: t.common.connected),
             ],
           ),
         ),
@@ -515,7 +419,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final pageContext = context;
     showShadDialog<void>(
       context: context,
-      builder: (ctx) => ShadDialog(
+      builder: (ctx) => ShadDialog.alert(
         title: Text(t.profile.logout),
         actions: [
           AppButton(
@@ -535,6 +439,181 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Text(t.profile.logout),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.user,
+    required this.onAvatarTap,
+    required this.onEditTap,
+    required this.editLabel,
+    required this.activeLabel,
+  });
+
+  final UserProfile user;
+  final VoidCallback onAvatarTap;
+  final VoidCallback onEditTap;
+  final String editLabel;
+  final String activeLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ShadTheme.of(context).colorScheme;
+    final tt = ShadTheme.of(context).textTheme;
+    final avatarUrl = resolveMediaUrl(user.avatar);
+
+    return HeroCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xl,
+        vertical: AppSpacing.xl,
+      ),
+      child: Column(
+        children: [
+          GestureDetector(
+            onTap: onAvatarTap,
+            behavior: HitTestBehavior.opaque,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        scheme.primary,
+                        scheme.primary.withValues(alpha: .35),
+                      ],
+                    ),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: scheme.background,
+                    ),
+                    child: Container(
+                      width: 92,
+                      height: 92,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: scheme.muted,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: avatarUrl != null
+                          ? Image.network(
+                              avatarUrl,
+                              fit: BoxFit.cover,
+                              cacheWidth: 276,
+                              gaplessPlayback: true,
+                              loadingBuilder: (_, child, progress) =>
+                                  progress == null
+                                  ? child
+                                  : const Center(child: AppLoader()),
+                              errorBuilder: (_, _, _) =>
+                                  _InitialsAvatar(name: user.fullName),
+                            )
+                          : _InitialsAvatar(name: user.fullName),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: scheme.background, width: 2.5),
+                    ),
+                    child: Center(
+                      child: HugeIcon(
+                        icon: HugeIcons.strokeRoundedCamera01,
+                        size: 14,
+                        color: scheme.primaryForeground,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const VGap(AppSpacing.md),
+          Text(
+            user.fullName,
+            style: tt.h3.copyWith(fontWeight: FontWeight.w800),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const VGap(AppSpacing.xxs),
+          Text(
+            user.email,
+            style: tt.muted,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const VGap(AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            alignment: WrapAlignment.center,
+            children: [
+              AppBadge(
+                outline: true,
+                label: user.authProvider.capitalize(),
+                compact: true,
+              ),
+              if (user.isEmailVerified)
+                AppBadge(label: activeLabel, compact: true),
+            ],
+          ),
+          const VGap(AppSpacing.lg),
+          AppButton(
+            isOutlined: true,
+            width: double.infinity,
+            onPressed: onEditTap,
+            label: editLabel,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InitialsAvatar extends StatelessWidget {
+  const _InitialsAvatar({required this.name});
+  final String name;
+
+  String get _initials {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    return parts.take(2).map((e) => e[0].toUpperCase()).join();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = ShadTheme.of(context).textTheme;
+    final scheme = ShadTheme.of(context).colorScheme;
+    return Center(
+      child: Text(
+        _initials,
+        style: tt.h3.copyWith(
+          color: scheme.mutedForeground,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

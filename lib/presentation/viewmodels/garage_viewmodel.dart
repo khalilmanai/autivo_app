@@ -71,7 +71,7 @@ class GarageViewModel extends ChangeNotifier {
     }
   }
 
-  Future<bool> createCar(CreateCarRequest request) async {
+  Future<Car?> createCar(CreateCarRequest request) async {
     _setLoading(true);
     _setError(null);
 
@@ -81,10 +81,10 @@ class GarageViewModel extends ChangeNotifier {
     if (result.isSuccess) {
       _cars.insert(0, result.data!);
       notifyListeners();
-      return true;
+      return result.data;
     } else {
       _setError(result.error!);
-      return false;
+      return null;
     }
   }
 

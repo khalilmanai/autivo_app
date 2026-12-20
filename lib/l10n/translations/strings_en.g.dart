@@ -186,6 +186,21 @@ class Translations$catalog$en {
 	/// en: 'Drivetrain'
 	String get drivetrain => 'Drivetrain';
 
+	/// en: 'Front-wheel drive'
+	String get frontWheelDrive => 'Front-wheel drive';
+
+	/// en: 'Rear-wheel drive'
+	String get rearWheelDrive => 'Rear-wheel drive';
+
+	/// en: 'All-wheel drive'
+	String get allWheelDrive => 'All-wheel drive';
+
+	/// en: 'Four-wheel drive'
+	String get fourWheelDrive => 'Four-wheel drive';
+
+	/// en: 'Two-wheel drive'
+	String get twoWheelDrive => 'Two-wheel drive';
+
 	/// en: 'No brands found'
 	String get noMakesFound => 'No brands found';
 
@@ -1068,6 +1083,11 @@ extension on Translations {
 			'catalog.bodyClass' => 'Body Class',
 			'catalog.engine' => 'Engine',
 			'catalog.drivetrain' => 'Drivetrain',
+			'catalog.frontWheelDrive' => 'Front-wheel drive',
+			'catalog.rearWheelDrive' => 'Rear-wheel drive',
+			'catalog.allWheelDrive' => 'All-wheel drive',
+			'catalog.fourWheelDrive' => 'Four-wheel drive',
+			'catalog.twoWheelDrive' => 'Two-wheel drive',
 			'catalog.noMakesFound' => 'No brands found',
 			'catalog.noModelsFound' => 'No models found',
 			'catalog.noResults' => 'No results',

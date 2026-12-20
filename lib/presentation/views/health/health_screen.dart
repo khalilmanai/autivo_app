@@ -7,6 +7,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../../../app/theme/index.dart';
 import '../../../core/utils/api_error_localizer.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_date_picker.dart';
@@ -16,6 +17,7 @@ import '../../../core/widgets/app_spacing.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/car_picker_sheet.dart';
 import '../../../core/widgets/car_silhouette.dart';
+import '../../../core/widgets/dashboard_widgets.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/loading_states.dart';
 import '../../../data/models/car_part.dart';
@@ -71,7 +73,9 @@ class _HealthScreenState extends State<HealthScreen> {
     final t = Translations.of(context);
     final partVM = context.watch<CarPartViewModel>();
     final garageVM = context.watch<GarageViewModel>();
+    final scheme = ShadTheme.of(context).colorScheme;
     final tt = ShadTheme.of(context).textTheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final healthScore = calculateHealthScore([
       for (final p in partVM.parts) {'partId': p.partId, 'status': p.status},
     ]);
@@ -116,6 +120,14 @@ class _HealthScreenState extends State<HealthScreen> {
 
     final selectedCar = garageVM.cars.where((c) => c.id == _carId).firstOrNull;
 
+    Widget wrapMotion(Widget child, {int delayMs = 0}) {
+      if (reduceMotion) return child;
+      return child
+          .animate(delay: delayMs.ms)
+          .fadeIn(duration: AppMotion.fast)
+          .slideY(begin: .03, end: 0, curve: AppMotion.enter);
+    }
+
     return AppScaffold(
       title: t.common.health,
       actions: [
@@ -128,9 +140,9 @@ class _HealthScreenState extends State<HealthScreen> {
               children: [
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxWidth: (MediaQuery.sizeOf(context).width * 0.4).clamp(
-                      120.0,
-                      200.0,
+                    maxWidth: (MediaQuery.sizeOf(context).width * 0.36).clamp(
+                      110.0,
+                      180.0,
                     ),
                   ),
                   child: Text(
@@ -166,60 +178,99 @@ class _HealthScreenState extends State<HealthScreen> {
           : AppRefresh(
               onRefresh: () => partVM.loadParts(_carId),
               child: ListView(
-                padding: const EdgeInsets.all(AppSpacing.gutter),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.gutter,
+                  AppSpacing.md,
+                  AppSpacing.gutter,
+                  AppSpacing.giant * 2,
+                ),
                 children: [
-                  _BackendStatusCard().animate().fadeIn(duration: 220.ms),
-                  const VGap(AppSpacing.md),
-                  AppCard(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    child: Column(
-                      children: [
-                        Text(
-                          t.parts.vehicleHealthMap,
-                          style: tt.h4.copyWith(fontWeight: FontWeight.w800),
-                          textAlign: TextAlign.center,
-                        ),
-                        const VGap(AppSpacing.xxs),
-                        Text(
-                          t.parts.tapZonesHint,
-                          style: tt.muted,
-                          textAlign: TextAlign.center,
-                        ),
-                        if (partVM.parts.isNotEmpty) ...[
-                          const VGap(AppSpacing.md),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: ShadProgress(
-                                  value: (healthScore / 100).clamp(0, 1),
-                                  minHeight: AppSpacing.xs,
-                                  color: healthColor,
-                                ),
-                              ),
-                              const HGap(AppSpacing.sm),
-                              AppBadge(
-                                label:
-                                    '${getHealthLabel(healthScore)} $healthScore%',
-                              ),
-                            ],
+                  wrapMotion(
+                    HeroCard(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      glowColor: healthColor,
+                      child: Row(
+                        children: [
+                          CircularScoreGauge(
+                            score: healthScore,
+                            color: healthColor,
+                            size: 84,
+                            strokeWidth: 7,
                           ),
-                        ],
-                        const VGap(AppSpacing.lg),
-                        LayoutBuilder(
-                          builder: (context, c) => Center(
-                            child: CarSilhouette(
-                              parts: [
-                                for (final p in partVM.parts)
-                                  {'partId': p.partId, 'status': p.status},
+                          const HGap(AppSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    AppBadge(
+                                      label: getHealthLabel(healthScore),
+                                      color: healthColor,
+                                      compact: true,
+                                    ),
+                                    const Spacer(),
+                                    const _BackendStatusPill(),
+                                  ],
+                                ),
+                                const VGap(AppSpacing.xs),
+                                Text(
+                                  t.parts.vehicleHealthMap,
+                                  style: tt.h4.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const VGap(AppSpacing.xxs),
+                                Text(
+                                  t.parts.tapZonesHint,
+                                  style: tt.muted,
+                                ),
                               ],
-                              onPartTap: _openEditor,
-                              size: c.maxWidth * 0.78,
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ).animate(delay: 40.ms).fadeIn().slideY(begin: .04, end: 0),
+                  ),
+                  const VGap(AppSpacing.md),
+                  wrapMotion(
+                    AppCard(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      showShadow: true,
+                      child: Column(
+                        children: [
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.md,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.muted.withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              border: Border.all(
+                                color: scheme.border.withValues(alpha: 0.55),
+                              ),
+                            ),
+                            child: LayoutBuilder(
+                              builder: (context, c) => Center(
+                                child: RepaintBoundary(
+                                  child: CarSilhouette(
+                                    parts: [
+                                      for (final p in partVM.parts)
+                                        {'partId': p.partId, 'status': p.status},
+                                    ],
+                                    onPartTap: _openEditor,
+                                    size: (c.maxWidth * 0.78).clamp(200.0, 340.0),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    delayMs: 40,
+                  ),
                   const VGap(AppSpacing.xl),
                   if (partVM.parts.isEmpty)
                     partVM.error != null
@@ -238,11 +289,7 @@ class _HealthScreenState extends State<HealthScreen> {
                             icon: LucideIcons.car,
                           )
                   else ...[
-                    Text(
-                      t.parts.partCategories,
-                      style: tt.large.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                    const VGap(AppSpacing.sm),
+                    SectionHeader(title: t.parts.partCategories),
                     ..._groupedParts(context, partVM),
                   ],
                 ],
@@ -256,6 +303,7 @@ class _HealthScreenState extends State<HealthScreen> {
     final tt = ShadTheme.of(context).textTheme;
     final scheme = ShadTheme.of(context).colorScheme;
     final locale = Localizations.localeOf(context).languageCode;
+    final statusColors = statusColorsFor(ShadTheme.of(context).brightness);
     final groups = [
       ('engineParts', t.parts.engineParts),
       ('brakeParts', t.parts.brakeParts),
@@ -283,95 +331,82 @@ class _HealthScreenState extends State<HealthScreen> {
           ),
         ),
       );
-      for (final part in parts) {
-        final statusColors = statusColorsFor(ShadTheme.of(context).brightness);
-        final color = statusColors[part.status] ?? scheme.primary;
-        out.add(
-          AppCard(
-            margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            onTap: () => _openEditor(part.partId),
-            child: Row(
-              children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const HGap(AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        getPartLabel(part.partId, locale: locale),
-                        style: tt.small.copyWith(fontWeight: FontWeight.w700),
+      out.add(
+        GroupedCard(
+          children: [
+            for (final part in parts)
+              Builder(
+                builder: (context) {
+                  final color = statusColors[part.status] ?? scheme.primary;
+                  return GroupedRowTile(
+                    title: getPartLabel(part.partId, locale: locale),
+                    subtitle: part.replacedAt != null
+                        ? '${t.common.updated}: ${formatDate(part.replacedAt!, locale: locale)}'
+                        : null,
+                    iconWidget: Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
                       ),
-                      if (part.replacedAt != null)
-                        Text(
-                          '${t.common.updated}: ${formatDate(part.replacedAt!, locale: locale)}',
-                          style: tt.muted.copyWith(
-                            fontSize: AppTextScale.small,
+                    ),
+                    iconColor: color,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppBadge(
+                          label: getPartStatusLabel(
+                            part.status,
+                            locale: locale,
                           ),
+                          color: color,
+                          compact: true,
                         ),
-                    ],
-                  ),
-                ),
-                AppBadge(
-                  outline: true,
-                  label: getPartStatusLabel(part.status, locale: locale),
-                ),
-                const HGap(AppSpacing.xs),
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedArrowRight01,
-                  size: AppIconSize.sm,
-                  color: scheme.mutedForeground,
-                ),
-              ],
-            ),
-          ).animate().fadeIn(duration: 200.ms),
-        );
-      }
+                        const HGap(AppSpacing.xs),
+                        HugeIcon(
+                          icon: HugeIcons.strokeRoundedArrowRight01,
+                          size: AppIconSize.sm,
+                          color: scheme.mutedForeground,
+                        ),
+                      ],
+                    ),
+                    onTap: () => _openEditor(part.partId),
+                  );
+                },
+              ),
+          ],
+        ),
+      );
+      out.add(const VGap(AppSpacing.sm));
     }
     return out;
   }
 
   void _openEditor(String partId) {
-    showShadSheet<void>(
+    AppBottomSheet.show<void>(
       context: context,
-      side: ShadSheetSide.bottom,
-      builder: (ctx) => _PartEditorSheet(carId: _carId, partId: partId),
+      title: Text(
+        getPartLabel(
+          partId,
+          locale: Localizations.localeOf(context).languageCode,
+        ),
+      ),
+      child: _PartEditorSheet(carId: _carId, partId: partId),
     );
   }
 
   void _showLegend() {
     final t = Translations.of(context);
-    showShadSheet<void>(
+    AppBottomSheet.show<void>(
       context: context,
-      side: ShadSheetSide.bottom,
-      builder: (ctx) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                t.parts.partStatusLegend,
-                style: ShadTheme.of(ctx).textTheme.h4,
-              ),
-              const VGap(AppSpacing.md),
-              const PartStatusLegend(),
-              const VGap(AppSpacing.sm),
-            ],
-          ),
-        ),
+      title: Text(t.parts.partStatusLegend),
+      child: const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PartStatusLegend(),
+          VGap(AppSpacing.sm),
+        ],
       ),
     );
   }
@@ -380,6 +415,7 @@ class _HealthScreenState extends State<HealthScreen> {
     showCarPickerSheet(
       context: context,
       title: Translations.of(context).garage.vehicles,
+      selectedId: _carId,
       vehicles: [
         for (final car in garageVM.cars) (car.id, '${car.make} ${car.model}'),
       ],
@@ -388,43 +424,21 @@ class _HealthScreenState extends State<HealthScreen> {
   }
 }
 
-class _BackendStatusCard extends StatelessWidget {
+class _BackendStatusPill extends StatelessWidget {
+  const _BackendStatusPill();
+
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final vm = context.watch<DiagnosticsViewModel>();
     final ok = vm.error == null && vm.status != null;
     final color = ok ? StatusColors.active : StatusColors.damaged;
-    return AppCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      child: Row(
-        children: [
-          HugeIcon(
-            icon: HugeIcons.strokeRoundedCloud,
-            size: AppIconSize.md,
-            color: color,
-          ),
-          const HGap(AppSpacing.sm),
-          Expanded(
-            child: Text(
-              ok ? t.common.connected : t.common.offline,
-              style: ShadTheme.of(
-                context,
-              ).textTheme.small.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ),
-          if (vm.isLoading)
-            const SizedBox(width: 20, height: 20, child: AppLoader(size: 20))
-          else
-            AppButton(
-              isText: true,
-              onPressed: () => vm.checkHealth(),
-              child: Text(t.common.retry),
-            ),
-        ],
+    return GestureDetector(
+      onTap: vm.isLoading ? null : vm.checkHealth,
+      child: AppBadge(
+        label: ok ? t.common.connected : t.common.offline,
+        color: color,
+        compact: true,
       ),
     );
   }
@@ -478,117 +492,108 @@ class _PartEditorSheetState extends State<_PartEditorSheet> {
     final partVM = context.watch<CarPartViewModel>();
     final isTracked = partVM.parts.any((p) => p.partId == widget.partId);
     final scheme = ShadTheme.of(context).colorScheme;
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.lg,
-          MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              getPartLabel(
-                widget.partId,
-                locale: Localizations.localeOf(context).languageCode,
-              ),
-              style: ShadTheme.of(context).textTheme.h4,
-            ),
-            const VGap(AppSpacing.md),
-            Text(
-              t.parts.partStatus,
-              style: ShadTheme.of(
-                context,
-              ).textTheme.small.copyWith(fontWeight: FontWeight.w600),
-            ),
-            const VGap(AppSpacing.xs),
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: [
-                for (final s in _partStatuses)
-                  AppButton(
-                    isOutlined: true,
-                    onPressed: () => setState(() => _selectedStatus = s),
-                    color: _selectedStatus == s
-                        ? scheme.primary.withValues(alpha: .12)
-                        : null,
-                    child: Text(
-                      getPartStatusLabel(
-                        s,
-                        locale: Localizations.localeOf(context).languageCode,
+    final locale = Localizations.localeOf(context).languageCode;
+    final statusColors = statusColorsFor(ShadTheme.of(context).brightness);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t.parts.partStatus,
+            style: ShadTheme.of(
+              context,
+            ).textTheme.small.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const VGap(AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (final s in _partStatuses)
+                Builder(
+                  builder: (context) {
+                    final selected = _selectedStatus == s;
+                    final tone = statusColors[s] ?? scheme.primary;
+                    return AppButton(
+                      isOutlined: true,
+                      height: 36,
+                      onPressed: () => setState(() => _selectedStatus = s),
+                      color: selected ? tone.withValues(alpha: .14) : null,
+                      border: selected
+                          ? Border.all(color: tone, width: 1.5)
+                          : null,
+                      child: Text(
+                        getPartStatusLabel(s, locale: locale),
+                        style: TextStyle(
+                          color: selected ? tone : scheme.foreground,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
+                ),
+            ],
+          ),
+          const VGap(AppSpacing.md),
+          AppButton(
+            isOutlined: true,
+            width: double.infinity,
+            onPressed: () async {
+              final now = DateTime.now();
+              final picked = await showAppDatePicker(
+                context: context,
+                initialDate: _replacedAt ?? now,
+                firstDate: DateTime(2000),
+                lastDate: now,
+              );
+              if (picked != null) setState(() => _replacedAt = picked);
+            },
+            child: Row(
+              children: [
+                const HugeIcon(
+                  icon: HugeIcons.strokeRoundedCalendar03,
+                  size: AppIconSize.sm,
+                ),
+                const HGap(AppSpacing.xs),
+                Text(
+                  _replacedAt != null
+                      ? formatDate(_replacedAt!, locale: locale)
+                      : t.common.selectDate,
+                ),
               ],
             ),
-            const VGap(AppSpacing.md),
-            AppButton(
-              isOutlined: true,
-              width: double.infinity,
-              onPressed: () async {
-                final now = DateTime.now();
-                final picked = await showAppDatePicker(
-                  context: context,
-                  initialDate: _replacedAt ?? now,
-                  firstDate: DateTime(2000),
-                  lastDate: now,
-                );
-                if (picked != null) setState(() => _replacedAt = picked);
-              },
-              child: Row(
-                children: [
-                  const HugeIcon(
-                    icon: HugeIcons.strokeRoundedCalendar03,
-                    size: AppIconSize.sm,
-                  ),
-                  const HGap(AppSpacing.xs),
-                  Text(
-                    _replacedAt != null
-                        ? formatDate(
-                            _replacedAt!,
-                            locale: Localizations.localeOf(
-                              context,
-                            ).languageCode,
-                          )
-                        : t.common.selectDate,
-                  ),
-                ],
-              ),
+          ),
+          const VGap(AppSpacing.md),
+          AppTextField(
+            controller: _mileageController,
+            label: t.parts.mileageAtMaintenance,
+            keyboardType: TextInputType.number,
+          ),
+          const VGap(AppSpacing.md),
+          AppTextField(
+            controller: _notesController,
+            label: t.common.notes,
+            hint: t.parts.conditionDetailsHint,
+            maxLines: 3,
+            minLines: 2,
+          ),
+          const VGap(AppSpacing.lg),
+          AppPrimaryButton(
+            label: t.common.save,
+            onPressed: partVM.isLoading ? null : _save,
+            isLoading: partVM.isLoading,
+          ),
+          if (isTracked) ...[
+            const VGap(AppSpacing.sm),
+            AppDestructiveButton(
+              label: t.common.delete,
+              onPressed: partVM.isLoading ? null : _confirmDelete,
             ),
-            const VGap(AppSpacing.md),
-            AppTextField(
-              controller: _mileageController,
-              label: t.parts.mileageAtMaintenance,
-              keyboardType: TextInputType.number,
-            ),
-            const VGap(AppSpacing.md),
-            AppTextField(
-              controller: _notesController,
-              label: t.common.notes,
-              hint: t.parts.conditionDetailsHint,
-              maxLines: 3,
-              minLines: 2,
-            ),
-            const VGap(AppSpacing.lg),
-            AppPrimaryButton(
-              label: t.common.save,
-              onPressed: partVM.isLoading ? null : _save,
-              isLoading: partVM.isLoading,
-            ),
-            if (isTracked) ...[
-              const VGap(AppSpacing.sm),
-              AppDestructiveButton(
-                label: t.common.delete,
-                onPressed: partVM.isLoading ? null : _confirmDelete,
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }

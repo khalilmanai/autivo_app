@@ -1,4 +1,4 @@
-package com.autivo.autivo
+package com.example.autivo
 
 import io.flutter.embedding.android.FlutterActivity
 

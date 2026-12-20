@@ -52,7 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted || email == null || email.isEmpty) return;
     if (_emailController.text.isEmpty) {
       _emailController.text = email;
-      // Returning user: skip straight to the field they still need to fill.
+      // Returning user: move focus directly to the password field.
       _passwordFocus.requestFocus();
     }
   }
@@ -103,19 +103,6 @@ class _LoginScreenState extends State<LoginScreen> {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    // One orchestrated entrance for the whole form instead of per-widget staggering.
-    Widget entrance(Widget child) => reduceMotion
-        ? child
-        : child
-              .animate()
-              .fadeIn(duration: 320.ms, curve: Curves.easeOut)
-              .slideY(
-                begin: .04,
-                end: 0,
-                duration: 320.ms,
-                curve: Curves.easeOutCubic,
-              );
-
     return ColoredBox(
       color: scheme.background,
       child: CurvedBackground(
@@ -145,8 +132,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           constraints: const BoxConstraints(
                             maxWidth: AppBreakpoint.formMaxWidth,
                           ),
-                          child: entrance(
-                            Column(
+                          child: _EntranceContainer(
+                            reduceMotion: reduceMotion,
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 _LoginHeader(
@@ -168,7 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       context.push('/forgot-password'),
                                   onSubmit: _submit,
                                 ),
-                                const VGap(AppSpacing.xl),
+                                const VGap(AppSpacing.lg),
                                 _SignUpFooter(
                                   prompt: t.auth.dontHaveAccount,
                                   actionLabel: t.auth.signUp,
@@ -193,6 +181,28 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
+class _EntranceContainer extends StatelessWidget {
+  const _EntranceContainer({required this.reduceMotion, required this.child});
+
+  final bool reduceMotion;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (reduceMotion) return child;
+
+    return child
+        .animate()
+        .fadeIn(duration: 320.ms, curve: Curves.easeOut)
+        .slideY(
+          begin: .04,
+          end: 0,
+          duration: 320.ms,
+          curve: Curves.easeOutCubic,
+        );
+  }
+}
+
 class _LoginHeader extends StatelessWidget {
   const _LoginHeader({required this.title, required this.subtitle});
 
@@ -201,40 +211,43 @@ class _LoginHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tt = ShadTheme.of(context).textTheme;
+    final theme = ShadTheme.of(context);
+    final scheme = theme.colorScheme;
+    final tt = theme.textTheme;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Hero(
+          const Hero(
             tag: 'app_logo',
-            child: const AppLogo(size: 56, iconSize: 28),
+            child: AppLogo(size: 56),
           ),
-          const HGap(AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: tt.h2.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                    ),
-                    textAlign: TextAlign.start,
-                  ),
-                ),
-                const VGap(AppSpacing.xxs),
-                Text(
-                  subtitle,
-                  style: tt.muted.copyWith(height: 1.45),
-                  textAlign: TextAlign.start,
-                ),
-              ],
+          const VGap(AppSpacing.md),
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: tt.h1.copyWith(
+                color: scheme.foreground,
+                fontWeight: FontWeight.w800,
+                fontSize: 36,
+                height: 1.12,
+                letterSpacing: -0.9,
+              ),
+              textAlign: TextAlign.start,
             ),
+          ),
+          const VGap(AppSpacing.xs),
+          Text(
+            subtitle,
+            style: tt.muted.copyWith(
+              color: scheme.mutedForeground,
+              fontSize: 15,
+              height: 1.45,
+            ),
+            textAlign: TextAlign.start,
           ),
         ],
       ),
@@ -272,13 +285,12 @@ class _LoginFormCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
-    final scheme = ShadTheme.of(context).colorScheme;
+    final theme = ShadTheme.of(context);
+    final scheme = theme.colorScheme;
+    final tt = theme.textTheme;
 
     return AppCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.xl,
-      ),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: AutofillGroup(
         child: Form(
           key: formKey,
@@ -306,16 +318,9 @@ class _LoginFormCard extends StatelessWidget {
                         ],
                         validator: Validators.email,
                         onSubmitted: (_) => passwordFocus.requestFocus(),
-                        prefixIcon: Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            start: AppSpacing.sm,
-                            end: AppSpacing.xs,
-                          ),
-                          child: HugeIcon(
-                            icon: HugeIcons.strokeRoundedMail01,
-                            size: AppIconSize.sm,
-                            color: scheme.mutedForeground,
-                          ),
+                        prefixIcon: _FieldPrefixIcon(
+                          icon: HugeIcons.strokeRoundedMail01,
+                          color: scheme.mutedForeground,
                         ),
                       ),
                       const VGap(AppSpacing.md),
@@ -329,16 +334,9 @@ class _LoginFormCard extends StatelessWidget {
                         autofillHints: const [AutofillHints.password],
                         validator: Validators.password,
                         onSubmitted: (_) => onSubmit(),
-                        prefixIcon: Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            start: AppSpacing.sm,
-                            end: AppSpacing.xs,
-                          ),
-                          child: HugeIcon(
-                            icon: HugeIcons.strokeRoundedLockPassword,
-                            size: AppIconSize.sm,
-                            color: scheme.mutedForeground,
-                          ),
+                        prefixIcon: _FieldPrefixIcon(
+                          icon: HugeIcons.strokeRoundedLockPassword,
+                          color: scheme.mutedForeground,
                         ),
                         suffixIcon: _PasswordVisibilityToggle(
                           obscurePassword: obscurePassword,
@@ -357,28 +355,15 @@ class _LoginFormCard extends StatelessWidget {
                   onPressed: isLoading ? null : onForgotPassword,
                   child: Text(
                     t.auth.forgotPassword,
-                    style: TextStyle(
+                    style: tt.small.copyWith(
                       color: scheme.primary,
                       fontWeight: FontWeight.w600,
+                      letterSpacing: -0.1,
                     ),
                   ),
                 ),
               ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                alignment: Alignment.topCenter,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  child: error == null
-                      ? const SizedBox(width: double.infinity)
-                      : Padding(
-                          key: ValueKey(error),
-                          padding: const EdgeInsets.only(top: AppSpacing.sm),
-                          child: ErrorFeedback(error: error),
-                        ),
-                ),
-              ),
+              _FormErrorSlot(error: error),
               const VGap(AppSpacing.md),
               AppPrimaryButton(
                 label: t.auth.signIn,
@@ -388,6 +373,49 @@ class _LoginFormCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _FieldPrefixIcon extends StatelessWidget {
+  const _FieldPrefixIcon({required this.icon, required this.color});
+
+  final dynamic icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: AppSpacing.sm,
+        end: AppSpacing.xs,
+      ),
+      child: HugeIcon(icon: icon, size: AppIconSize.sm, color: color),
+    );
+  }
+}
+
+class _FormErrorSlot extends StatelessWidget {
+  const _FormErrorSlot({required this.error});
+
+  final Object? error;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 180),
+        child: error == null
+            ? const SizedBox.shrink()
+            : Padding(
+                key: ValueKey(error),
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: ErrorFeedback(error: error),
+              ),
       ),
     );
   }
@@ -409,6 +437,7 @@ class _PasswordVisibilityToggle extends StatelessWidget {
     return Semantics(
       button: true,
       toggled: !obscurePassword,
+      label: obscurePassword ? 'Show password' : 'Hide password',
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
@@ -450,25 +479,43 @@ class _SignUpFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = ShadTheme.of(context).colorScheme;
-    final tt = ShadTheme.of(context).textTheme;
+    final theme = ShadTheme.of(context);
+    final scheme = theme.colorScheme;
+    final tt = theme.textTheme;
 
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: AppSpacing.xxs,
+    return Column(
       children: [
-        Text(prompt, style: tt.muted),
-        AppButton(
-          isText: true,
-          onPressed: onSignUp,
-          child: Text(
-            actionLabel,
-            style: TextStyle(
-              color: scheme.primary,
-              fontWeight: FontWeight.w700,
+        Container(
+          height: 1,
+          margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          color: scheme.border.withValues(alpha: 0.45),
+        ),
+        const VGap(AppSpacing.md),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.xxs,
+          children: [
+            Text(
+              prompt,
+              style: tt.muted.copyWith(
+                fontSize: 14,
+                color: scheme.mutedForeground,
+              ),
             ),
-          ),
+            AppButton(
+              isText: true,
+              onPressed: onSignUp,
+              child: Text(
+                actionLabel,
+                style: tt.small.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.1,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );

@@ -35,7 +35,17 @@ class AddCarScreen extends StatefulWidget {
 }
 
 class _AddCarScreenState extends State<AddCarScreen> {
-  final _formKey = GlobalKey<FormState>();
+  /// One [Form] per wizard step.
+  ///
+  /// A single shared [Form] was a real bug: swapping [_currentStep] put the
+  /// new step's fields at the *same* position in the tree, so Flutter reused
+  /// the previous step's [FormField] state. The field then displayed the new
+  /// controller's text while still validating the old value, which made Save
+  /// impossible (step 2 always failed validation on a perfectly valid
+  /// mileage). Distinct keys force a fresh form — and a fresh field state —
+  /// whenever the step changes.
+  final _basicFormKey = GlobalKey<FormState>();
+  final _detailsFormKey = GlobalKey<FormState>();
   final _scrollController = ScrollController();
   final _makeController = TextEditingController();
   final _modelController = TextEditingController();
@@ -102,7 +112,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
           controller: _scrollController,
           padding: const EdgeInsets.all(AppSpacing.gutter),
           child: Form(
-            key: _formKey,
+            key: _currentStep == 0 ? _basicFormKey : _detailsFormKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -116,6 +126,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                 if (_currentStep == 0)
                   AppPrimaryButton(
                     label: t.common.next,
+                    icon: LucideIcons.arrowRight,
                     onPressed: _showTechnicalDetails,
                   )
                 else
@@ -132,6 +143,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
                       Expanded(
                         child: AppPrimaryButton(
                           label: t.common.save,
+                          icon: LucideIcons.check,
                           onPressed: garageVM.isLoading ? null : _submit,
                           isLoading: garageVM.isLoading,
                         ),
@@ -182,16 +194,24 @@ class _AddCarScreenState extends State<AddCarScreen> {
             child: Row(
               children: [
                 Expanded(
-                  child: Container(
-                    height: AppSpacing.xxs,
-                    color: scheme.primary,
+                  child: AnimatedContainer(
+                    duration: AppMotion.fast,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
                   ),
                 ),
-                const HGap(AppSpacing.xxs),
+                const HGap(AppSpacing.xs),
                 Expanded(
-                  child: Container(
-                    height: AppSpacing.xxs,
-                    color: _currentStep == 1 ? scheme.primary : scheme.border,
+                  child: AnimatedContainer(
+                    duration: AppMotion.fast,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: _currentStep == 1 ? scheme.primary : scheme.border,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
                   ),
                 ),
               ],
@@ -398,7 +418,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
   }
 
   void _showTechnicalDetails() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_basicFormKey.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
     setState(() => _currentStep = 1);
     _scrollToTop();
@@ -595,7 +615,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
   }
 
   Future<void> _submit() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_detailsFormKey.currentState?.validate() ?? false)) return;
     final vm = context.read<GarageViewModel>();
     if (vm.isLoading) return;
     final request = CreateCarRequest(
@@ -611,13 +631,29 @@ class _AddCarScreenState extends State<AddCarScreen> {
       licensePlate: _licensePlateController.text.trim(),
       engine: _engineController.text.trim(),
       status: _selectedStatus,
-      image: _imagePath,
       serviceInterval:
           int.tryParse(_serviceIntervalController.text.trim()) ?? 10000,
     );
-    final success = await vm.createCar(request);
+    final car = await vm.createCar(request);
     if (!mounted) return;
-    if (success) {
+    if (car != null) {
+      final imagePath = _imagePath;
+      if (imagePath != null) {
+        final imageUploaded = await vm.uploadCarImage(
+          car.id,
+          XFile(imagePath),
+        );
+        if (!mounted) return;
+        if (!imageUploaded) {
+          ShadToaster.of(context).show(
+            ShadToast.destructive(
+              description: Text(
+                localizeApiException(vm.error, Translations.of(context)),
+              ),
+            ),
+          );
+        }
+      }
       context.pop();
     } else {
       ShadToaster.of(context).show(

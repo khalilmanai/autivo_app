@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/constants/app_constants.dart';
 
@@ -54,6 +56,7 @@ class SecureStorageService {
       _storage.delete(key: StorageKeys.refreshTokenExpiresAt),
       _storage.delete(key: StorageKeys.userId),
       _storage.delete(key: StorageKeys.userEmail),
+      _storage.delete(key: StorageKeys.cachedProfile),
     ]);
   }
 
@@ -65,4 +68,26 @@ class SecureStorageService {
       _storage.write(key: StorageKeys.userEmail, value: email);
   Future<String?> getUserEmail() async =>
       _storage.read(key: StorageKeys.userEmail);
+
+  /// Caches the last known profile JSON for offline startup. Stored in secure storage.
+  Future<void> saveCachedProfile(Map<String, dynamic> profileJson) async =>
+      _storage.write(
+        key: StorageKeys.cachedProfile,
+        value: jsonEncode(profileJson),
+      );
+
+  Future<Map<String, dynamic>?> getCachedProfile() async {
+    final raw = await _storage.read(key: StorageKeys.cachedProfile);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearCachedProfile() async =>
+      _storage.delete(key: StorageKeys.cachedProfile);
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 /// Development workstation's LAN address, reachable by physical devices.
-const String kDefaultApiBaseUrl = 'http://127.0.0.1:5000/api/v1';
+const String kDefaultApiBaseUrl = 'http://192.168.100.16:5000/api/v1';
 
 /// Default dev endpoint. Android emulators can override this with
 /// `http://10.0.2.2:5000/api/v1` to reach the host machine.
@@ -46,11 +46,16 @@ class ApiConfig {
       }
     }
 
-    baseUrl = _normalizeAndValidateBaseUrl(baseUrl);
+    baseUrl = normalizeAndValidateBaseUrl(baseUrl);
     _refusePlaintextInRelease();
   }
 
-  static String _normalizeAndValidateBaseUrl(String value) {
+  /// Validates and canonicalises a base URL. Throws [ArgumentError] for
+  /// anything that is not an absolute HTTP(S) URL, which is what keeps a
+  /// mistyped default (a bad port, a stray space) from surfacing as an
+  /// unrelated startup failure much later.
+  @visibleForTesting
+  static String normalizeAndValidateBaseUrl(String value) {
     final trimmed = value.trim();
     final uri = Uri.tryParse(trimmed);
     if (uri == null ||

@@ -54,6 +54,7 @@ class ErrorCodes {
   // Frontend-only
 
   static const String networkError = 'NETWORK_ERROR';
+  static const String internetRequired = 'INTERNET_REQUIRED';
   static const String unknownError = 'UNKNOWN_ERROR';
 }
 
@@ -72,6 +73,7 @@ class StorageKeys {
   static const String refreshTokenExpiresAt = 'refresh_token_expires_at';
   static const String userId = 'user_id';
   static const String userEmail = 'user_email';
+  static const String cachedProfile = 'cached_profile';
 }
 
 class SupportedLanguages {

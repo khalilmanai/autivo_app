@@ -603,38 +603,39 @@ class _PasswordStrengthMeter extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = ShadTheme.of(context).colorScheme;
     final tt = ShadTheme.of(context).textTheme;
+    final activeSegments = (value.clamp(0.0, 1.0) * 4).ceil();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          child: LayoutBuilder(
-            builder: (context, constraints) => Stack(
-              children: [
-                Container(
-                  height: 6,
-                  width: constraints.maxWidth,
-                  color: scheme.muted,
-                ),
-                AnimatedContainer(
+        Row(
+          children: [
+            for (var i = 0; i < 4; i++) ...[
+              if (i > 0) const HGap(AppSpacing.xxs),
+              Expanded(
+                child: AnimatedContainer(
                   duration: AppMotion.fast,
                   curve: AppMotion.enter,
-                  height: 6,
-                  width: constraints.maxWidth * value.clamp(0.0, 1.0),
-                  color: color,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: i < activeSegments ? color : scheme.muted,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
                 ),
-              ],
-            ),
-          ),
+              ),
+            ],
+          ],
         ),
         const VGap(AppSpacing.xs),
         AnimatedSwitcher(
           duration: AppMotion.fast,
-          child: Text(
-            label,
-            key: ValueKey(label),
-            style: tt.small.copyWith(color: color, fontWeight: FontWeight.w600),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              label,
+              key: ValueKey(label),
+              style: tt.small.copyWith(color: color, fontWeight: FontWeight.w600),
+            ),
           ),
         ),
       ],

@@ -207,7 +207,7 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
       key: const ValueKey('detail'),
       padding: const EdgeInsets.all(AppSpacing.gutter),
       children: [
-        AppCard(
+        HeroCard(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,7 +242,7 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
               ],
             ],
           ),
-        ).animate().fadeIn(duration: 220.ms).slideY(begin: .03, end: 0),
+        ).animate().fadeIn(duration: AppMotion.fast).slideY(begin: .03, end: 0),
         const VGap(AppSpacing.md),
         Row(
           children: [

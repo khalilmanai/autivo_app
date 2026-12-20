@@ -10,11 +10,13 @@ import '../../../core/utils/api_error_localizer.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_date_picker.dart';
 import '../../../core/widgets/app_scaffold.dart';
 import '../../../core/widgets/app_select.dart';
 import '../../../core/widgets/app_spacing.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/error_feedback.dart';
 import '../../../data/models/maintenance.dart'
     show CreateMaintenanceRequest, maintenanceTypesValues;
 import '../../../l10n/translations/strings.g.dart';
@@ -105,10 +107,10 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
     final locale = Localizations.localeOf(context).languageCode;
     final vm = context.watch<MaintenanceViewModel>();
     final scheme = ShadTheme.of(context).colorScheme;
-    final tt = ShadTheme.of(context).textTheme;
 
     return AppScaffold(
       title: t.services.addMaintenance,
+      maxContentWidth: AppBreakpoint.formMaxWidth,
       leading: AppButton(
         isText: true,
         width: AppIconSize.hero,
@@ -124,7 +126,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
           AppSpacing.gutter,
           AppSpacing.md,
           AppSpacing.gutter,
-          AppSpacing.xxl,
+          AppSpacing.giant,
         ),
         children: [
           Form(
@@ -133,162 +135,157 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SectionHeader(title: t.services.maintenanceType),
-                const VGap(AppSpacing.md),
-                LabeledSelect<String>(
-                  label: t.services.maintenanceType,
-                  value: _selectedType,
-                  items: [
-                    for (final type in maintenanceTypesValues)
-                      (type, getMaintenanceTypeLabel(type, locale: locale)),
-                  ],
-                  onChanged: (v) => setState(() => _selectedType = v),
-                ),
-                const VGap(AppSpacing.md),
-                AppTextField(
-                  controller: _categoryController,
-                  label: t.common.category,
-                  textInputAction: TextInputAction.next,
-                  prefixIcon: const Padding(
-                    padding: EdgeInsets.only(
-                      left: AppSpacing.sm,
-                      right: AppSpacing.xs,
-                    ),
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedTag01,
-                      size: AppIconSize.sm,
-                    ),
+                AppCard(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      LabeledSelect<String>(
+                        label: t.services.maintenanceType,
+                        value: _selectedType,
+                        items: [
+                          for (final type in maintenanceTypesValues)
+                            (
+                              type,
+                              getMaintenanceTypeLabel(type, locale: locale),
+                            ),
+                        ],
+                        onChanged: (v) => setState(() => _selectedType = v),
+                      ),
+                      const VGap(AppSpacing.md),
+                      AppTextField(
+                        controller: _categoryController,
+                        label: t.common.category,
+                        textInputAction: TextInputAction.next,
+                        prefixIcon: Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: AppSpacing.sm,
+                            end: AppSpacing.xs,
+                          ),
+                          child: HugeIcon(
+                            icon: HugeIcons.strokeRoundedTag01,
+                            size: AppIconSize.sm,
+                            color: scheme.mutedForeground,
+                          ),
+                        ),
+                      ),
+                      const VGap(AppSpacing.md),
+                      AppTextField(
+                        controller: _titleController,
+                        label: t.common.title,
+                        textInputAction: TextInputAction.next,
+                        validator: (v) =>
+                            Validators.required(v, fieldName: t.common.title),
+                      ),
+                      const VGap(AppSpacing.md),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: AppTextField(
+                              controller: _costController,
+                              label: t.common.cost,
+                              hint: t.common.cost,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              textInputAction: TextInputAction.next,
+                              validator: (v) => Validators.positiveNumber(
+                                v,
+                                fieldName: t.common.cost,
+                              ),
+                            ),
+                          ),
+                          const HGap(AppSpacing.md),
+                          Expanded(
+                            child: AppTextField(
+                              controller: _mileageController,
+                              label: t.common.mileage,
+                              hint: t.common.mileage,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.next,
+                              validator: Validators.mileage,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ),
-                const VGap(AppSpacing.md),
-                AppTextField(
-                  controller: _titleController,
-                  label: t.common.title,
-                  textInputAction: TextInputAction.next,
-                  validator: (v) =>
-                      Validators.required(v, fieldName: t.common.title),
-                ),
-                const VGap(AppSpacing.md),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: AppTextField(
-                        controller: _costController,
-                        label: t.common.cost,
-                        hint: t.common.cost,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        textInputAction: TextInputAction.next,
-                        validator: (v) => Validators.positiveNumber(
-                          v,
-                          fieldName: t.common.cost,
-                        ),
-                      ),
-                    ),
-                    const HGap(AppSpacing.md),
-                    Expanded(
-                      child: AppTextField(
-                        controller: _mileageController,
-                        label: t.common.mileage,
-                        hint: t.common.mileage,
-                        keyboardType: TextInputType.number,
-                        textInputAction: TextInputAction.next,
-                        validator: Validators.mileage,
-                      ),
-                    ),
-                  ],
                 ),
                 const VGap(AppSpacing.xl),
                 SectionHeader(title: t.services.schedule),
-                const VGap(AppSpacing.md),
-                AppTextField(
-                  controller: _garageController,
-                  label: t.garage.garage,
-                  hint: t.garage.garage,
-                  textInputAction: TextInputAction.next,
-                  prefixIcon: const Padding(
-                    padding: EdgeInsets.only(
-                      left: AppSpacing.sm,
-                      right: AppSpacing.xs,
-                    ),
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedStore01,
-                      size: AppIconSize.sm,
-                    ),
-                  ),
-                ),
-                const VGap(AppSpacing.md),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: _dateField(context)),
-                    const HGap(AppSpacing.md),
-                    Expanded(
-                      child: AppTextField(
-                        controller: _nextServiceController,
-                        label: t.services.nextServiceKm,
-                        hint: t.services.nextServiceMileage,
-                        keyboardType: TextInputType.number,
+                AppCard(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppTextField(
+                        controller: _garageController,
+                        label: t.garage.garage,
+                        hint: t.garage.garage,
                         textInputAction: TextInputAction.next,
-                        validator: (v) => Validators.positiveNumber(
-                          v,
-                          fieldName: t.services.nextServiceMileage,
+                        prefixIcon: Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: AppSpacing.sm,
+                            end: AppSpacing.xs,
+                          ),
+                          child: HugeIcon(
+                            icon: HugeIcons.strokeRoundedStore01,
+                            size: AppIconSize.sm,
+                            color: scheme.mutedForeground,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                      const VGap(AppSpacing.md),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: _dateField(context)),
+                          const HGap(AppSpacing.md),
+                          Expanded(
+                            child: AppTextField(
+                              controller: _nextServiceController,
+                              label: t.services.nextServiceKm,
+                              hint: t.services.nextServiceMileage,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.next,
+                              validator: (v) => Validators.positiveNumber(
+                                v,
+                                fieldName: t.services.nextServiceMileage,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
                 const VGap(AppSpacing.xl),
                 SectionHeader(title: t.common.details),
-                const VGap(AppSpacing.md),
-                _partsSelector(context),
-                const VGap(AppSpacing.md),
-                AppTextField(
-                  controller: _notesController,
-                  label: t.common.notes,
-                  hint: t.parts.conditionDetailsHint,
-                  maxLines: 4,
+                AppCard(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _partsSelector(context),
+                      const VGap(AppSpacing.md),
+                      AppTextField(
+                        controller: _notesController,
+                        label: t.common.notes,
+                        hint: t.parts.conditionDetailsHint,
+                        maxLines: 4,
+                      ),
+                    ],
+                  ),
                 ),
-                const VGap(AppSpacing.xxl),
+                const VGap(AppSpacing.xl),
                 AppPrimaryButton(
                   label: t.common.save,
                   onPressed: vm.isLoading ? null : _submit,
                   isLoading: vm.isLoading,
                 ),
-                if (vm.error != null) ...[
-                  const VGap(AppSpacing.sm),
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.xs),
-                    decoration: BoxDecoration(
-                      color: scheme.destructive.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(AppRadius.input),
-                      border: Border.all(
-                        color: scheme.destructive.withValues(alpha: 0.25),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          LucideIcons.circleAlert,
-                          size: AppIconSize.sm,
-                          color: scheme.destructive,
-                        ),
-                        const HGap(AppSpacing.xs),
-                        Expanded(
-                          child: Text(
-                            localizeApiError(
-                              vm.error!.code,
-                              t,
-                              fallback: t.errors.unknownError,
-                            ),
-                            style: tt.small.copyWith(color: scheme.destructive),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ErrorFeedback(error: vm.error),
               ],
             ),
           ),
@@ -311,7 +308,7 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
         AppButton(
           isOutlined: true,
           width: double.infinity,
-          height: AppIconSize.hero,
+          height: AppSpacing.compactInputHeight,
           onPressed: () async {
             final now = DateTime.now();
             final picked = await showAppDatePicker(
@@ -330,13 +327,15 @@ class _AddMaintenanceScreenState extends State<AddMaintenanceScreen> {
                 size: AppIconSize.sm,
               ),
               const HGap(AppSpacing.xs),
-              Text(
-                formatDate(
-                  _selectedDate,
-                  locale: Localizations.localeOf(context).toString(),
+              Flexible(
+                child: Text(
+                  formatDate(
+                    _selectedDate,
+                    locale: Localizations.localeOf(context).toString(),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
