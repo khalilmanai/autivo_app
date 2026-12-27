@@ -10,12 +10,20 @@ import 'delete_with_data.dart';
 class CarApi extends BaseApi {
   CarApi(super.dio);
 
-  Future<Result<Car>> createCar(CreateCarRequest request) => apiPost<Car>(
-    CarEndpoints.cars,
-    data: request.toJson(),
-    fromJson: (json) => Car.fromJson(json as Map<String, dynamic>),
-    dataKey: 'car',
-  );
+  Future<Result<Car>> createCar(CreateCarRequest request) {
+    final data = request.toJson();
+    data['identification'] ??= const {
+      'method': 'manual',
+      'confidence': 'high',
+      'confirmedByUser': true,
+    };
+    return apiPost<Car>(
+      CarEndpoints.cars,
+      data: data,
+      fromJson: (json) => Car.fromJson(json as Map<String, dynamic>),
+      dataKey: 'car',
+    );
+  }
 
   Future<Result<List<Car>>> listCars() => apiGet<List<Car>>(
     CarEndpoints.cars,
@@ -31,13 +39,16 @@ class CarApi extends BaseApi {
     dataKey: 'car',
   );
 
-  Future<Result<Car>> updateCar(String id, UpdateCarRequest request) =>
-      apiPatch<Car>(
-        CarEndpoints.byId(id),
-        data: request.toJson(),
-        fromJson: (json) => Car.fromJson(json as Map<String, dynamic>),
-        dataKey: 'car',
-      );
+  Future<Result<Car>> updateCar(String id, UpdateCarRequest request) {
+    final data = request.toJson();
+    if (data['identification'] == null) data.remove('identification');
+    return apiPatch<Car>(
+      CarEndpoints.byId(id),
+      data: data,
+      fromJson: (json) => Car.fromJson(json as Map<String, dynamic>),
+      dataKey: 'car',
+    );
+  }
 
   Future<Result<void>> deleteCar(String id) => apiDelete(CarEndpoints.byId(id));
 

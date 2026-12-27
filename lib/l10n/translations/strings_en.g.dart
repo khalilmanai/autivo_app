@@ -46,6 +46,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$common$en common = Translations$common$en._(_root);
 	late final Translations$errors$en errors = Translations$errors$en._(_root);
 	late final Translations$garage$en garage = Translations$garage$en._(_root);
+	late final Translations$marketplace$en marketplace = Translations$marketplace$en._(_root);
 	late final Translations$parts$en parts = Translations$parts$en._(_root);
 	late final Translations$profile$en profile = Translations$profile$en._(_root);
 	late final Translations$services$en services = Translations$services$en._(_root);
@@ -105,8 +106,17 @@ class Translations$auth$en {
 	/// en: 'Sign In'
 	String get signIn => 'Sign In';
 
+	/// en: 'Signing in...'
+	String get signingIn => 'Signing in...';
+
 	/// en: 'Welcome back'
 	String get welcomeBack => 'Welcome back';
+
+	/// en: 'Sign in to manage your vehicles, services, and diagnostics.'
+	String get signInSubtitle => 'Sign in to manage your vehicles, services, and diagnostics.';
+
+	/// en: 'Switch account'
+	String get useAnotherAccount => 'Switch account';
 
 	/// en: 'Send Reset Link'
 	String get sendResetLink => 'Send Reset Link';
@@ -465,65 +475,107 @@ class Translations$errors$en {
 
 	// Translations
 
-	/// en: 'Invalid credentials'
-	String get invalidCredentials => 'Invalid credentials';
+	/// en: 'Incorrect email or password. Please verify your credentials and try again.'
+	String get invalidCredentials => 'Incorrect email or password. Please verify your credentials and try again.';
 
-	/// en: 'An account with this email already exists'
-	String get emailAlreadyExists => 'An account with this email already exists';
+	/// en: 'An account with this email already exists. Try signing in or resetting your password.'
+	String get emailAlreadyExists => 'An account with this email already exists. Try signing in or resetting your password.';
 
-	/// en: 'User not found'
-	String get userNotFound => 'User not found';
+	/// en: 'We couldn't find an account matching this email address.'
+	String get userNotFound => 'We couldn\'t find an account matching this email address.';
 
-	/// en: 'Account is inactive'
-	String get accountInactive => 'Account is inactive';
+	/// en: 'Your account is currently inactive. Please contact support for assistance.'
+	String get accountInactive => 'Your account is currently inactive. Please contact support for assistance.';
 
-	/// en: 'Too many requests. Please try again later.'
-	String get rateLimitExceeded => 'Too many requests. Please try again later.';
+	/// en: 'Too many attempts in a short time. Please wait a moment and try again.'
+	String get rateLimitExceeded => 'Too many attempts in a short time. Please wait a moment and try again.';
 
-	/// en: 'Please check your input'
-	String get validationError => 'Please check your input';
+	/// en: 'Some fields need your attention. Please review the highlighted details below.'
+	String get validationError => 'Some fields need your attention. Please review the highlighted details below.';
 
-	/// en: 'Network error. Please check your connection.'
-	String get networkError => 'Network error. Please check your connection.';
+	/// en: 'Unable to reach Autivo servers. Check your Wi-Fi or mobile data and try again.'
+	String get networkError => 'Unable to reach Autivo servers. Check your Wi-Fi or mobile data and try again.';
 
-	/// en: 'An unknown error occurred'
-	String get unknownError => 'An unknown error occurred';
+	/// en: 'An internet connection is required for this action. Connect and try again.'
+	String get internetRequired => 'An internet connection is required for this action. Connect and try again.';
 
-	/// en: 'Your session has expired. Please sign in again.'
-	String get sessionExpired => 'Your session has expired. Please sign in again.';
+	/// en: 'The request took too long to respond. Check your connection and retry.'
+	String get timeout => 'The request took too long to respond. Check your connection and retry.';
 
-	/// en: 'Vehicle not found'
-	String get carNotFound => 'Vehicle not found';
+	/// en: 'Something unexpected went wrong. Please try again.'
+	String get unknownError => 'Something unexpected went wrong. Please try again.';
 
-	/// en: 'Maintenance record not found'
-	String get maintenanceNotFound => 'Maintenance record not found';
+	/// en: 'Your session has expired for your security. Please sign in again.'
+	String get sessionExpired => 'Your session has expired for your security. Please sign in again.';
 
-	/// en: 'A vehicle with this VIN already exists in your garage'
-	String get vinAlreadyExistsInGarage => 'A vehicle with this VIN already exists in your garage';
+	/// en: 'The password you entered is incorrect. Please check it and try again.'
+	String get invalidPassword => 'The password you entered is incorrect. Please check it and try again.';
 
-	/// en: 'Invalid VIN format'
-	String get invalidVinFormat => 'Invalid VIN format';
+	/// en: 'This password reset link is invalid or has expired. Please request a new one.'
+	String get invalidResetToken => 'This password reset link is invalid or has expired. Please request a new one.';
 
-	/// en: 'Failed to decode VIN. Please check the number and try again.'
-	String get vinDecodeFailed => 'Failed to decode VIN. Please check the number and try again.';
+	/// en: 'This vehicle could not be found. It may have been removed from your garage.'
+	String get carNotFound => 'This vehicle could not be found. It may have been removed from your garage.';
 
-	/// en: 'You do not have permission to perform this action'
-	String get accessDenied => 'You do not have permission to perform this action';
+	/// en: 'This maintenance record could not be found. It may have been deleted.'
+	String get maintenanceNotFound => 'This maintenance record could not be found. It may have been deleted.';
 
-	/// en: 'Resource not found'
-	String get notFound => 'Resource not found';
+	/// en: 'A vehicle with this VIN is already registered in your garage.'
+	String get vinAlreadyExistsInGarage => 'A vehicle with this VIN is already registered in your garage.';
 
-	/// en: 'A conflict occurred with your request'
-	String get conflict => 'A conflict occurred with your request';
+	/// en: 'The VIN must be 17 characters long (letters and digits, excluding I, O, and Q).'
+	String get invalidVinFormat => 'The VIN must be 17 characters long (letters and digits, excluding I, O, and Q).';
 
-	/// en: 'A required parameter is missing'
-	String get missingParameter => 'A required parameter is missing';
+	/// en: 'We couldn't decode that VIN. Double-check all 17 characters and try again.'
+	String get vinDecodeFailed => 'We couldn\'t decode that VIN. Double-check all 17 characters and try again.';
 
-	/// en: 'The request data is invalid'
-	String get malformedJson => 'The request data is invalid';
+	/// en: 'A car with this Tunisian license plate already exists.'
+	String get licensePlateAlreadyExists => 'A car with this Tunisian license plate already exists.';
 
-	/// en: 'An internal error occurred. Please try again later.'
-	String get internalServerError => 'An internal error occurred. Please try again later.';
+	/// en: 'You don't have permission to perform this action.'
+	String get accessDenied => 'You don\'t have permission to perform this action.';
+
+	/// en: 'The requested item could not be found.'
+	String get notFound => 'The requested item could not be found.';
+
+	/// en: 'This action conflicts with existing data. Refresh and try again.'
+	String get conflict => 'This action conflicts with existing data. Refresh and try again.';
+
+	/// en: 'Required information is missing. Please fill in all required fields.'
+	String get missingParameter => 'Required information is missing. Please fill in all required fields.';
+
+	/// en: 'The submitted data format is invalid. Please try again.'
+	String get malformedJson => 'The submitted data format is invalid. Please try again.';
+
+	/// en: 'Our servers encountered an internal error. Please try again in a few moments.'
+	String get internalServerError => 'Our servers encountered an internal error. Please try again in a few moments.';
+
+	/// en: 'The service is temporarily unavailable. Please wait a moment and retry.'
+	String get serverUnavailable => 'The service is temporarily unavailable. Please wait a moment and retry.';
+
+	/// en: 'Sign-in problem'
+	String get titleAuthError => 'Sign-in problem';
+
+	/// en: 'Connection issue'
+	String get titleNetworkError => 'Connection issue';
+
+	/// en: 'Check your input'
+	String get titleValidationError => 'Check your input';
+
+	/// en: 'Service unavailable'
+	String get titleServerError => 'Service unavailable';
+
+	/// en: 'Not found'
+	String get titleNotFound => 'Not found';
+
+	/// en: 'Something went wrong'
+	String get titleGenericError => 'Something went wrong';
+
+	/// en: 'Forgot your password? You can reset it below.'
+	String get hintResetPassword => 'Forgot your password? You can reset it below.';
+
+	/// en: 'Make sure you are online, then tap Retry.'
+	String get hintCheckConnection => 'Make sure you are online, then tap Retry.';
 }
 
 // Path: garage
@@ -656,6 +708,303 @@ class Translations$garage$en {
 
 	/// en: 'From catalog'
 	String get fromCatalog => 'From catalog';
+}
+
+// Path: marketplace
+class Translations$marketplace$en {
+	Translations$marketplace$en._(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Marketplace'
+	String get marketplace => 'Marketplace';
+
+	/// en: 'Car Marketplace'
+	String get title => 'Car Marketplace';
+
+	/// en: 'Buy and sell vehicles across Tunisia'
+	String get subtitle => 'Buy and sell vehicles across Tunisia';
+
+	/// en: 'Browse'
+	String get browse => 'Browse';
+
+	/// en: 'My Listings'
+	String get myListings => 'My Listings';
+
+	/// en: 'Messages'
+	String get messages => 'Messages';
+
+	/// en: 'List Your Car'
+	String get listYourCar => 'List Your Car';
+
+	/// en: 'Search city, governorate, description...'
+	String get searchHint => 'Search city, governorate, description...';
+
+	/// en: 'All governorates'
+	String get allGovernorates => 'All governorates';
+
+	/// en: 'No listings yet'
+	String get noListings => 'No listings yet';
+
+	/// en: 'Be the first to put a car up for sale'
+	String get noListingsSubtitle => 'Be the first to put a car up for sale';
+
+	/// en: 'You haven't listed a car yet'
+	String get noMyListings => 'You haven\'t listed a car yet';
+
+	/// en: 'Select your car'
+	String get selectCar => 'Select your car';
+
+	/// en: 'Choose a vehicle from your garage'
+	String get selectCarHint => 'Choose a vehicle from your garage';
+
+	/// en: 'Asking price (TND)'
+	String get askingPrice => 'Asking price (TND)';
+
+	/// en: 'e.g. 18500'
+	String get priceHint => 'e.g. 18500';
+
+	/// en: 'Description'
+	String get description => 'Description';
+
+	/// en: 'Condition, mileage, extras, reason for selling...'
+	String get descriptionHint => 'Condition, mileage, extras, reason for selling...';
+
+	/// en: 'Location details'
+	String get locationDetails => 'Location details';
+
+	/// en: 'Governorate'
+	String get governorate => 'Governorate';
+
+	/// en: 'City'
+	String get city => 'City';
+
+	/// en: 'e.g. La Marsa'
+	String get cityHint => 'e.g. La Marsa';
+
+	/// en: 'Address (optional)'
+	String get address => 'Address (optional)';
+
+	/// en: 'Street or landmark'
+	String get addressHint => 'Street or landmark';
+
+	/// en: 'Tap the map to set the exact meeting point'
+	String get pickOnMap => 'Tap the map to set the exact meeting point';
+
+	/// en: 'Meeting location'
+	String get mapLocation => 'Meeting location';
+
+	/// en: 'What buyers can see'
+	String get privacy => 'What buyers can see';
+
+	/// en: 'Show full car details'
+	String get showCarDetails => 'Show full car details';
+
+	/// en: 'Mileage, engine, VIN, color and specifications'
+	String get showCarDetailsSub => 'Mileage, engine, VIN, color and specifications';
+
+	/// en: 'Show maintenance & service history'
+	String get showServiceHistory => 'Show maintenance & service history';
+
+	/// en: 'Allow buyers to view service records'
+	String get showServiceHistorySub => 'Allow buyers to view service records';
+
+	/// en: 'Accept price suggestions'
+	String get acceptOffers => 'Accept price suggestions';
+
+	/// en: 'Buyers can suggest a price for this car'
+	String get acceptOffersSub => 'Buyers can suggest a price for this car';
+
+	/// en: 'Open for discussion'
+	String get openForDiscussion => 'Open for discussion';
+
+	/// en: 'Buyers can start a chat with you'
+	String get openForDiscussionSub => 'Buyers can start a chat with you';
+
+	/// en: 'Publish listing'
+	String get publishListing => 'Publish listing';
+
+	/// en: 'Save changes'
+	String get updateListing => 'Save changes';
+
+	/// en: 'Edit listing'
+	String get editListing => 'Edit listing';
+
+	/// en: 'Mark as sold'
+	String get markSold => 'Mark as sold';
+
+	/// en: 'Close listing'
+	String get closeListing => 'Close listing';
+
+	/// en: 'Delete listing'
+	String get deleteListing => 'Delete listing';
+
+	/// en: 'Active'
+	String get active => 'Active';
+
+	/// en: 'Sold'
+	String get sold => 'Sold';
+
+	/// en: 'Closed'
+	String get closed => 'Closed';
+
+	/// en: 'Offers'
+	String get offers => 'Offers';
+
+	/// en: 'Offer'
+	String get offer => 'Offer';
+
+	/// en: 'Suggest a price'
+	String get makeOffer => 'Suggest a price';
+
+	/// en: 'Your offer'
+	String get yourOffer => 'Your offer';
+
+	/// en: 'Your suggestion is awaiting the seller'
+	String get yourOfferPending => 'Your suggestion is awaiting the seller';
+
+	/// en: 'Your offer was accepted'
+	String get yourOfferAccepted => 'Your offer was accepted';
+
+	/// en: 'Your offer was declined'
+	String get yourOfferRejected => 'Your offer was declined';
+
+	/// en: 'Suggested price (TND)'
+	String get offerAmount => 'Suggested price (TND)';
+
+	/// en: 'Message to seller (optional)'
+	String get offerMessage => 'Message to seller (optional)';
+
+	/// en: 'e.g. I can pay cash this week'
+	String get offerMessageHint => 'e.g. I can pay cash this week';
+
+	/// en: 'Send suggestion'
+	String get submitOffer => 'Send suggestion';
+
+	/// en: 'This seller is not accepting price suggestions'
+	String get offersDisabled => 'This seller is not accepting price suggestions';
+
+	/// en: 'No offers yet'
+	String get noOffers => 'No offers yet';
+
+	/// en: 'Accept'
+	String get accept => 'Accept';
+
+	/// en: 'Decline'
+	String get reject => 'Decline';
+
+	/// en: 'Accepted'
+	String get accepted => 'Accepted';
+
+	/// en: 'Declined'
+	String get rejected => 'Declined';
+
+	/// en: 'Pending'
+	String get pending => 'Pending';
+
+	/// en: 'Seller'
+	String get seller => 'Seller';
+
+	/// en: 'Buyer'
+	String get buyer => 'Buyer';
+
+	/// en: 'Start discussion'
+	String get startDiscussion => 'Start discussion';
+
+	/// en: 'Open for discussion'
+	String get openDiscussion => 'Open for discussion';
+
+	/// en: 'Discussion is not open for this listing'
+	String get discussionClosed => 'Discussion is not open for this listing';
+
+	/// en: 'Chat'
+	String get chat => 'Chat';
+
+	/// en: 'Type a message...'
+	String get typeMessage => 'Type a message...';
+
+	/// en: 'Send'
+	String get send => 'Send';
+
+	/// en: 'No messages yet. Say hello!'
+	String get noMessages => 'No messages yet. Say hello!';
+
+	/// en: 'Live'
+	String get live => 'Live';
+
+	/// en: 'Connecting...'
+	String get connecting => 'Connecting...';
+
+	/// en: 'Reconnecting...'
+	String get reconnecting => 'Reconnecting...';
+
+	/// en: 'The seller chose to keep full vehicle details private'
+	String get sellerDetailsHidden => 'The seller chose to keep full vehicle details private';
+
+	/// en: 'Service history'
+	String get serviceHistory => 'Service history';
+
+	/// en: 'No service records'
+	String get noServiceHistory => 'No service records';
+
+	/// en: 'Service history is private'
+	String get hiddenHistory => 'Service history is private';
+
+	/// en: 'Vehicle details are private'
+	String get hiddenDetails => 'Vehicle details are private';
+
+	/// en: 'Message seller'
+	String get contactSeller => 'Message seller';
+
+	/// en: 'Open chat'
+	String get viewChat => 'Open chat';
+
+	/// en: 'Select a car from your garage first'
+	String get selectCarFirst => 'Select a car from your garage first';
+
+	/// en: 'Add a car to your garage to list it here'
+	String get createCarFirst => 'Add a car to your garage to list it here';
+
+	/// en: 'Go to Garage'
+	String get goToGarage => 'Go to Garage';
+
+	/// en: 'Price'
+	String get priceLabel => 'Price';
+
+	/// en: 'Location'
+	String get locationLabel => 'Location';
+
+	/// en: 'Listed by'
+	String get listedBy => 'Listed by';
+
+	/// en: 'Vehicle details'
+	String get vehicleDetails => 'Vehicle details';
+
+	/// en: 'Offers welcome'
+	String get negotiable => 'Offers welcome';
+
+	/// en: 'Open for discussion'
+	String get discussionOpen => 'Open for discussion';
+
+	/// en: 'No conversations yet'
+	String get noConversations => 'No conversations yet';
+
+	/// en: 'Suggest a price on a listing to start talking'
+	String get noConversationsSubtitle => 'Suggest a price on a listing to start talking';
+
+	/// en: 'Delete this listing and its offers/messages?'
+	String get confirmDelete => 'Delete this listing and its offers/messages?';
+
+	/// en: 'Mark this car as sold?'
+	String get confirmMarkSold => 'Mark this car as sold?';
+
+	/// en: 'Select a governorate, city and map point'
+	String get locationRequired => 'Select a governorate, city and map point';
+
+	/// en: 'Tunisian format: 241 تونس 1234 (7 digits)'
+	String get plateFormatHint => 'Tunisian format: 241 تونس 1234 (7 digits)';
 }
 
 // Path: parts
@@ -1017,6 +1366,9 @@ class Translations$validation$en {
 	/// en: 'VIN must be 17 characters (letters and numbers, no I, O, Q)'
 	String get vinInvalid => 'VIN must be 17 characters (letters and numbers, no I, O, Q)';
 
+	/// en: 'Enter a Tunisian plate: 241 تونس 1234 (3 digits, تونس, 4 digits)'
+	String get plateInvalid => 'Enter a Tunisian plate: 241 تونس 1234 (3 digits, تونس, 4 digits)';
+
 	/// en: 'Mileage must be a non-negative number'
 	String get mileageInvalid => 'Mileage must be a non-negative number';
 
@@ -1059,7 +1411,10 @@ extension on Translations {
 			'auth.alreadyHaveAccount' => 'Already have an account?',
 			'auth.signUp' => 'Sign Up',
 			'auth.signIn' => 'Sign In',
+			'auth.signingIn' => 'Signing in...',
 			'auth.welcomeBack' => 'Welcome back',
+			'auth.signInSubtitle' => 'Sign in to manage your vehicles, services, and diagnostics.',
+			'auth.useAnotherAccount' => 'Switch account',
 			'auth.sendResetLink' => 'Send Reset Link',
 			'auth.resetPasswordTitle' => 'Reset Your Password',
 			'auth.resetPasswordSubtitle' => 'Enter your new password below',
@@ -1170,26 +1525,40 @@ extension on Translations {
 			'common.addVehiclePhoto' => 'Add vehicle photo',
 			'common.deleteCarConfirm' => 'Delete {name}? This action cannot be undone.',
 			'common.notAvailable' => 'N/A',
-			'errors.invalidCredentials' => 'Invalid credentials',
-			'errors.emailAlreadyExists' => 'An account with this email already exists',
-			'errors.userNotFound' => 'User not found',
-			'errors.accountInactive' => 'Account is inactive',
-			'errors.rateLimitExceeded' => 'Too many requests. Please try again later.',
-			'errors.validationError' => 'Please check your input',
-			'errors.networkError' => 'Network error. Please check your connection.',
-			'errors.unknownError' => 'An unknown error occurred',
-			'errors.sessionExpired' => 'Your session has expired. Please sign in again.',
-			'errors.carNotFound' => 'Vehicle not found',
-			'errors.maintenanceNotFound' => 'Maintenance record not found',
-			'errors.vinAlreadyExistsInGarage' => 'A vehicle with this VIN already exists in your garage',
-			'errors.invalidVinFormat' => 'Invalid VIN format',
-			'errors.vinDecodeFailed' => 'Failed to decode VIN. Please check the number and try again.',
-			'errors.accessDenied' => 'You do not have permission to perform this action',
-			'errors.notFound' => 'Resource not found',
-			'errors.conflict' => 'A conflict occurred with your request',
-			'errors.missingParameter' => 'A required parameter is missing',
-			'errors.malformedJson' => 'The request data is invalid',
-			'errors.internalServerError' => 'An internal error occurred. Please try again later.',
+			'errors.invalidCredentials' => 'Incorrect email or password. Please verify your credentials and try again.',
+			'errors.emailAlreadyExists' => 'An account with this email already exists. Try signing in or resetting your password.',
+			'errors.userNotFound' => 'We couldn\'t find an account matching this email address.',
+			'errors.accountInactive' => 'Your account is currently inactive. Please contact support for assistance.',
+			'errors.rateLimitExceeded' => 'Too many attempts in a short time. Please wait a moment and try again.',
+			'errors.validationError' => 'Some fields need your attention. Please review the highlighted details below.',
+			'errors.networkError' => 'Unable to reach Autivo servers. Check your Wi-Fi or mobile data and try again.',
+			'errors.internetRequired' => 'An internet connection is required for this action. Connect and try again.',
+			'errors.timeout' => 'The request took too long to respond. Check your connection and retry.',
+			'errors.unknownError' => 'Something unexpected went wrong. Please try again.',
+			'errors.sessionExpired' => 'Your session has expired for your security. Please sign in again.',
+			'errors.invalidPassword' => 'The password you entered is incorrect. Please check it and try again.',
+			'errors.invalidResetToken' => 'This password reset link is invalid or has expired. Please request a new one.',
+			'errors.carNotFound' => 'This vehicle could not be found. It may have been removed from your garage.',
+			'errors.maintenanceNotFound' => 'This maintenance record could not be found. It may have been deleted.',
+			'errors.vinAlreadyExistsInGarage' => 'A vehicle with this VIN is already registered in your garage.',
+			'errors.invalidVinFormat' => 'The VIN must be 17 characters long (letters and digits, excluding I, O, and Q).',
+			'errors.vinDecodeFailed' => 'We couldn\'t decode that VIN. Double-check all 17 characters and try again.',
+			'errors.licensePlateAlreadyExists' => 'A car with this Tunisian license plate already exists.',
+			'errors.accessDenied' => 'You don\'t have permission to perform this action.',
+			'errors.notFound' => 'The requested item could not be found.',
+			'errors.conflict' => 'This action conflicts with existing data. Refresh and try again.',
+			'errors.missingParameter' => 'Required information is missing. Please fill in all required fields.',
+			'errors.malformedJson' => 'The submitted data format is invalid. Please try again.',
+			'errors.internalServerError' => 'Our servers encountered an internal error. Please try again in a few moments.',
+			'errors.serverUnavailable' => 'The service is temporarily unavailable. Please wait a moment and retry.',
+			'errors.titleAuthError' => 'Sign-in problem',
+			'errors.titleNetworkError' => 'Connection issue',
+			'errors.titleValidationError' => 'Check your input',
+			'errors.titleServerError' => 'Service unavailable',
+			'errors.titleNotFound' => 'Not found',
+			'errors.titleGenericError' => 'Something went wrong',
+			'errors.hintResetPassword' => 'Forgot your password? You can reset it below.',
+			'errors.hintCheckConnection' => 'Make sure you are online, then tap Retry.',
 			'garage.garage' => 'Garage',
 			'garage.addVehicle' => 'Add Vehicle',
 			'garage.addCar' => 'Add Car',
@@ -1231,6 +1600,102 @@ extension on Translations {
 			'garage.missingFields' => 'Missing: {fields}',
 			'garage.browseCatalog' => 'Browse catalog',
 			'garage.fromCatalog' => 'From catalog',
+			'marketplace.marketplace' => 'Marketplace',
+			'marketplace.title' => 'Car Marketplace',
+			'marketplace.subtitle' => 'Buy and sell vehicles across Tunisia',
+			'marketplace.browse' => 'Browse',
+			'marketplace.myListings' => 'My Listings',
+			'marketplace.messages' => 'Messages',
+			'marketplace.listYourCar' => 'List Your Car',
+			'marketplace.searchHint' => 'Search city, governorate, description...',
+			'marketplace.allGovernorates' => 'All governorates',
+			'marketplace.noListings' => 'No listings yet',
+			'marketplace.noListingsSubtitle' => 'Be the first to put a car up for sale',
+			'marketplace.noMyListings' => 'You haven\'t listed a car yet',
+			'marketplace.selectCar' => 'Select your car',
+			'marketplace.selectCarHint' => 'Choose a vehicle from your garage',
+			'marketplace.askingPrice' => 'Asking price (TND)',
+			'marketplace.priceHint' => 'e.g. 18500',
+			'marketplace.description' => 'Description',
+			'marketplace.descriptionHint' => 'Condition, mileage, extras, reason for selling...',
+			'marketplace.locationDetails' => 'Location details',
+			'marketplace.governorate' => 'Governorate',
+			'marketplace.city' => 'City',
+			'marketplace.cityHint' => 'e.g. La Marsa',
+			'marketplace.address' => 'Address (optional)',
+			'marketplace.addressHint' => 'Street or landmark',
+			'marketplace.pickOnMap' => 'Tap the map to set the exact meeting point',
+			'marketplace.mapLocation' => 'Meeting location',
+			'marketplace.privacy' => 'What buyers can see',
+			'marketplace.showCarDetails' => 'Show full car details',
+			'marketplace.showCarDetailsSub' => 'Mileage, engine, VIN, color and specifications',
+			'marketplace.showServiceHistory' => 'Show maintenance & service history',
+			'marketplace.showServiceHistorySub' => 'Allow buyers to view service records',
+			'marketplace.acceptOffers' => 'Accept price suggestions',
+			'marketplace.acceptOffersSub' => 'Buyers can suggest a price for this car',
+			'marketplace.openForDiscussion' => 'Open for discussion',
+			'marketplace.openForDiscussionSub' => 'Buyers can start a chat with you',
+			'marketplace.publishListing' => 'Publish listing',
+			'marketplace.updateListing' => 'Save changes',
+			'marketplace.editListing' => 'Edit listing',
+			'marketplace.markSold' => 'Mark as sold',
+			'marketplace.closeListing' => 'Close listing',
+			'marketplace.deleteListing' => 'Delete listing',
+			'marketplace.active' => 'Active',
+			'marketplace.sold' => 'Sold',
+			'marketplace.closed' => 'Closed',
+			'marketplace.offers' => 'Offers',
+			'marketplace.offer' => 'Offer',
+			'marketplace.makeOffer' => 'Suggest a price',
+			'marketplace.yourOffer' => 'Your offer',
+			'marketplace.yourOfferPending' => 'Your suggestion is awaiting the seller',
+			'marketplace.yourOfferAccepted' => 'Your offer was accepted',
+			'marketplace.yourOfferRejected' => 'Your offer was declined',
+			'marketplace.offerAmount' => 'Suggested price (TND)',
+			'marketplace.offerMessage' => 'Message to seller (optional)',
+			'marketplace.offerMessageHint' => 'e.g. I can pay cash this week',
+			'marketplace.submitOffer' => 'Send suggestion',
+			'marketplace.offersDisabled' => 'This seller is not accepting price suggestions',
+			'marketplace.noOffers' => 'No offers yet',
+			'marketplace.accept' => 'Accept',
+			'marketplace.reject' => 'Decline',
+			'marketplace.accepted' => 'Accepted',
+			'marketplace.rejected' => 'Declined',
+			'marketplace.pending' => 'Pending',
+			'marketplace.seller' => 'Seller',
+			'marketplace.buyer' => 'Buyer',
+			'marketplace.startDiscussion' => 'Start discussion',
+			'marketplace.openDiscussion' => 'Open for discussion',
+			'marketplace.discussionClosed' => 'Discussion is not open for this listing',
+			'marketplace.chat' => 'Chat',
+			'marketplace.typeMessage' => 'Type a message...',
+			'marketplace.send' => 'Send',
+			'marketplace.noMessages' => 'No messages yet. Say hello!',
+			'marketplace.live' => 'Live',
+			'marketplace.connecting' => 'Connecting...',
+			'marketplace.reconnecting' => 'Reconnecting...',
+			'marketplace.sellerDetailsHidden' => 'The seller chose to keep full vehicle details private',
+			'marketplace.serviceHistory' => 'Service history',
+			'marketplace.noServiceHistory' => 'No service records',
+			'marketplace.hiddenHistory' => 'Service history is private',
+			'marketplace.hiddenDetails' => 'Vehicle details are private',
+			'marketplace.contactSeller' => 'Message seller',
+			'marketplace.viewChat' => 'Open chat',
+			'marketplace.selectCarFirst' => 'Select a car from your garage first',
+			'marketplace.createCarFirst' => 'Add a car to your garage to list it here',
+			'marketplace.goToGarage' => 'Go to Garage',
+			'marketplace.priceLabel' => 'Price',
+			'marketplace.locationLabel' => 'Location',
+			'marketplace.listedBy' => 'Listed by',
+			'marketplace.vehicleDetails' => 'Vehicle details',
+			'marketplace.negotiable' => 'Offers welcome',
+			'marketplace.discussionOpen' => 'Open for discussion',
+			'marketplace.noConversations' => 'No conversations yet',
+			'marketplace.noConversationsSubtitle' => 'Suggest a price on a listing to start talking',
+			'marketplace.confirmDelete' => 'Delete this listing and its offers/messages?',
+			'marketplace.confirmMarkSold' => 'Mark this car as sold?',
+			'marketplace.locationRequired' => 'Select a governorate, city and map point',
+			'marketplace.plateFormatHint' => 'Tunisian format: 241 تونس 1234 (7 digits)',
 			'parts.parts' => 'Parts',
 			'parts.partStatus' => 'Part Status',
 			'parts.original' => 'Original',
@@ -1339,6 +1804,7 @@ extension on Translations {
 			'validation.fieldMinLength' => '{field} must be at least {min} characters',
 			'validation.fieldMaxLength' => '{field} must be at most {max} characters',
 			'validation.vinInvalid' => 'VIN must be 17 characters (letters and numbers, no I, O, Q)',
+			'validation.plateInvalid' => 'Enter a Tunisian plate: 241 تونس 1234 (3 digits, تونس, 4 digits)',
 			'validation.mileageInvalid' => 'Mileage must be a non-negative number',
 			'validation.yearRequired' => 'Year is required',
 			'validation.yearRange' => 'Year must be between {min} and {max}',

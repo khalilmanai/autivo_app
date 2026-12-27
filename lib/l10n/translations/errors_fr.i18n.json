@@ -17,6 +17,7 @@
   "vinAlreadyExistsInGarage": "Un véhicule avec ce VIN existe déjà dans votre garage.",
   "invalidVinFormat": "Le numéro VIN doit contenir 17 caractères (lettres et chiffres, sans I, O ni Q).",
   "vinDecodeFailed": "Impossible de décoder ce VIN. Vérifiez les 17 caractères et réessayez.",
+  "licensePlateAlreadyExists": "Un véhicule avec cette plaque tunisienne existe déjà.",
   "accessDenied": "Vous n'avez pas l'autorisation d'effectuer cette action.",
   "notFound": "L'élément demandé est introuvable.",
   "conflict": "Cette action entre en conflit avec des données existantes. Actualisez et réessayez.",

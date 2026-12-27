@@ -20,6 +20,7 @@ import '../../../core/widgets/app_spacing.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/dashboard_widgets.dart';
 import '../../../core/widgets/loading_states.dart';
+import '../../../core/widgets/tunisian_plate.dart';
 import '../../../data/models/car.dart';
 import '../../../l10n/translations/strings.g.dart';
 import '../../viewmodels/car_part_viewmodel.dart';
@@ -471,31 +472,9 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
                                   ),
                                 ),
                                 if (plate.isNotEmpty)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.xs,
-                                      vertical: AppSpacing.xxs,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(
-                                        0xFFFFFFFF,
-                                      ).withValues(alpha: .16),
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.xs,
-                                      ),
-                                      border: Border.all(
-                                        color: const Color(
-                                          0xFFFFFFFF,
-                                        ).withValues(alpha: .24),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      plate,
-                                      style: tt.small.copyWith(
-                                        color: const Color(0xFFFFFFFF),
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
+                                  TunisianPlate(
+                                    plate: plate,
+                                    size: TunisianPlateSize.compact,
                                   ),
                               ],
                             ),
@@ -1173,13 +1152,12 @@ class _EditCarSheetState extends State<_EditCarSheet> {
                         validator: Validators.vin,
                       ),
                       const VGap(AppSpacing.md),
-                      AppTextField(
+                      TunisianPlateField(
                         controller: _plate,
                         label: t.garage.licensePlate,
-                        validator: (v) => Validators.required(
-                          v,
-                          fieldName: t.garage.licensePlate,
-                        ),
+                        hint: '241 تونس 1234',
+                        validator: Validators.licensePlate,
+                        onChanged: (_) => setState(() {}),
                       ),
                     ],
                   ),
@@ -1247,7 +1225,7 @@ class _EditCarSheetState extends State<_EditCarSheet> {
       color: _color.text.trim(),
       colorName: _colorName.text.trim(),
       vin: _vin.text.trim().toUpperCase(),
-      licensePlate: _plate.text.trim(),
+      licensePlate: formatTunisianPlate(_plate.text),
       engine: _engine.text.trim(),
       serviceInterval: int.tryParse(_interval.text.trim()),
       fuelType: _fuelType,
@@ -1363,10 +1341,7 @@ class _OverviewTab extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    t.services.nextServiceDue,
-                    style: tt.muted,
-                  ),
+                  Text(t.services.nextServiceDue, style: tt.muted),
                   Text(
                     formatMileage(remainingKm, compact: true),
                     style: tabularStyle(
@@ -1615,18 +1590,31 @@ class _DetailsTab extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(title: t.common.basicInformation),
+        const VGap(AppSpacing.sm),
         AppCard(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _DetailRow(t.common.year, car.year.toString()),
+              Text(
+                t.garage.licensePlate,
+                style: tt.small.copyWith(
+                  color: scheme.mutedForeground,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const VGap(AppSpacing.xs),
+              if (car.licensePlate.isEmpty)
+                Text('—', style: tt.small.copyWith(fontWeight: FontWeight.w700))
+              else
+                TunisianPlate(
+                  plate: car.licensePlate,
+                  size: TunisianPlateSize.medium,
+                ),
               const ShadSeparator.horizontal(
                 margin: EdgeInsets.symmetric(vertical: AppSpacing.md),
               ),
-              _DetailRow(
-                t.garage.licensePlate,
-                car.licensePlate.isEmpty ? '—' : car.licensePlate,
-              ),
+              _DetailRow(t.common.year, car.year.toString()),
               const ShadSeparator.horizontal(
                 margin: EdgeInsets.symmetric(vertical: AppSpacing.md),
               ),
@@ -1673,42 +1661,30 @@ class _DetailsTab extends StatelessWidget {
         ),
         const VGap(AppSpacing.lg),
         SectionHeader(title: t.common.systemMetadata),
+        const VGap(AppSpacing.sm),
         AppCard(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    t.common.method,
-                    style: tt.small.copyWith(
-                      color: scheme.mutedForeground,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  AppBadge(
-                    label: car.identification.method.toUpperCase(),
-                    color: scheme.primary,
-                  ),
-                ],
+              _DetailRow(
+                t.common.method,
+                '',
+                trailing: AppBadge(
+                  label: car.identification.method.toUpperCase(),
+                  color: scheme.primary,
+                ),
               ),
               const ShadSeparator.horizontal(
                 margin: EdgeInsets.symmetric(vertical: AppSpacing.md),
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    t.garage.confidence,
-                    style: tt.small.copyWith(
-                      color: scheme.mutedForeground,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  AppBadge(label: confidenceText, color: confidenceColor),
-                ],
+              _DetailRow(
+                t.garage.confidence,
+                '',
+                trailing: AppBadge(
+                  label: confidenceText,
+                  color: confidenceColor,
+                ),
               ),
               if (confidence != null) ...[
                 const VGap(AppSpacing.sm),
@@ -1741,9 +1717,10 @@ class _DetailsTab extends StatelessWidget {
 }
 
 class _DetailRow extends StatelessWidget {
-  const _DetailRow(this.label, this.value);
+  const _DetailRow(this.label, this.value, {this.trailing});
   final String label;
   final String value;
+  final Widget? trailing;
   @override
   Widget build(BuildContext context) {
     final tt = ShadTheme.of(context).textTheme;
@@ -1761,13 +1738,16 @@ class _DetailRow extends StatelessWidget {
           ),
         ),
         const HGap(AppSpacing.sm),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: tt.small.copyWith(fontWeight: FontWeight.w700),
+        if (trailing != null)
+          trailing!
+        else
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: tt.small.copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
-        ),
       ],
     );
   }

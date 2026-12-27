@@ -30,7 +30,18 @@ class ErrorCodes {
   static const String vinAlreadyExistsInGarage = 'VIN_ALREADY_EXISTS_IN_GARAGE';
   static const String invalidVinFormat = 'INVALID_VIN_FORMAT';
   static const String vinDecodeFailed = 'VIN_DECODE_FAILED';
+  static const String licensePlateAlreadyExists = 'LICENSE_PLATE_ALREADY_EXISTS';
   static const String maintenanceNotFound = 'MAINTENANCE_NOT_FOUND';
+
+  // Marketplace
+  static const String listingNotFound = 'LISTING_NOT_FOUND';
+  static const String listingAlreadyExists = 'LISTING_ALREADY_EXISTS';
+  static const String listingNotActive = 'LISTING_NOT_ACTIVE';
+  static const String offerNotFound = 'OFFER_NOT_FOUND';
+  static const String offerAlreadyAccepted = 'OFFER_ALREADY_ACCEPTED';
+  static const String offersDisabled = 'OFFERS_DISABLED';
+  static const String discussionClosed = 'DISCUSSION_CLOSED';
+  static const String conversationNotFound = 'CONVERSATION_NOT_FOUND';
 
   // Permissions
   static const String forbidden = 'FORBIDDEN';

@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart'
+    show TextEditingValue, TextInputFormatter, TextSelection;
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 
@@ -21,6 +23,24 @@ String formatDateTime(DateTime date, {String? locale}) {
 String formatShortDate(DateTime date, {String? locale}) {
   final format = DateFormat.yMd(_resolvedLocale(locale));
   return format.format(date);
+}
+
+/// Compact, locale-aware timestamp for conversation lists and chat bubbles.
+/// Shows only the time for today, month/day within the current year, and a
+/// short date for older messages.
+String formatCompactTime(DateTime date, {String? locale}) {
+  final local = date.toLocal();
+  final now = DateTime.now();
+  final resolved = _resolvedLocale(locale);
+  if (local.year == now.year &&
+      local.month == now.month &&
+      local.day == now.day) {
+    return DateFormat.jm(resolved).format(local);
+  }
+  if (local.year == now.year) {
+    return DateFormat.MMMd(resolved).format(local);
+  }
+  return formatShortDate(local, locale: locale);
 }
 
 String formatCurrency(num amount, {String? currencyCode, String? locale}) {
@@ -353,6 +373,58 @@ bool isValidVin(String vin) {
   if (!RegExp(r'^[A-Z0-9]+$').hasMatch(normalized)) return false;
   if (RegExp('[IOQ]').hasMatch(normalized)) return false;
   return true;
+}
+
+final RegExp _tunisianPlateRegExp = RegExp(r'^(\d{3}) تونس (\d{4})$');
+
+/// Returns the official Tunisian plate `XXX تونس XXXX`, or `null` if invalid.
+///
+/// Convenience inputs like `2411234`, `241 1234`, `241-1234`, or a canonical
+/// `241 تونس 1234` all normalize to `241 تونس 1234`.
+String? normalizeTunisianPlate(String? raw) {
+  if (raw == null) return null;
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+
+  final canonical = _tunisianPlateRegExp.firstMatch(trimmed);
+  if (canonical != null) {
+    return '${canonical.group(1)} تونس ${canonical.group(2)}';
+  }
+
+  // Reject malformed values that contain letters (e.g. "123 TU 456" or a
+  // misplaced "تونس"). Only pure digit/separator convenience forms may pass.
+  if (RegExp(r'[^\d\s\-.]').hasMatch(trimmed)) return null;
+
+  final digits = trimmed.replaceAll(RegExp(r'\D'), '');
+  if (digits.length != 7) return null;
+  return '${digits.substring(0, 3)} تونس ${digits.substring(3)}';
+}
+
+bool isValidTunisianPlate(String? raw) => normalizeTunisianPlate(raw) != null;
+
+String formatTunisianPlate(String raw) =>
+    normalizeTunisianPlate(raw) ?? raw.trim();
+
+/// Formats 7 typed digits into the official `XXX تونس XXXX` plate mask.
+class TunisianPlateInputFormatter extends TextInputFormatter {
+  const TunisianPlateInputFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) return const TextEditingValue();
+    final limited = digits.length > 7 ? digits.substring(0, 7) : digits;
+    final text = limited.length <= 3
+        ? limited
+        : '${limited.substring(0, 3)} تونس ${limited.substring(3)}';
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
 }
 
 extension StringExtensions on String {

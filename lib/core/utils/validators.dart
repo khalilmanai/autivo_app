@@ -83,6 +83,16 @@ class Validators {
     return null;
   }
 
+  static String? licensePlate(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return _format(t.validation.fieldRequired, {
+        'field': t.garage.licensePlate,
+      });
+    }
+    if (!isValidTunisianPlate(value)) return t.validation.plateInvalid;
+    return null;
+  }
+
   static String? mileage(String? value) {
     if (value == null || value.isEmpty) return null;
     final num = int.tryParse(value);

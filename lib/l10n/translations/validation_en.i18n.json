@@ -14,6 +14,7 @@
   "fieldMinLength": "{field} must be at least {min} characters",
   "fieldMaxLength": "{field} must be at most {max} characters",
   "vinInvalid": "VIN must be 17 characters (letters and numbers, no I, O, Q)",
+  "plateInvalid": "Enter a Tunisian plate: 241 تونس 1234 (3 digits, تونس, 4 digits)",
   "mileageInvalid": "Mileage must be a non-negative number",
   "yearRequired": "Year is required",
   "yearRange": "Year must be between {min} and {max}",

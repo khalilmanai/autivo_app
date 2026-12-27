@@ -1,4 +1,4 @@
-import 'package:flutter/services.dart' show TextInputAction;
+import 'package:flutter/services.dart' show TextInputAction, TextInputFormatter;
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -41,6 +41,9 @@ class AppTextField extends StatefulWidget {
     this.enabled = true,
     this.focusNode,
     this.autofillHints,
+    this.inputFormatters,
+    this.onChanged,
+    this.showLabel = true,
   });
 
   final String label;
@@ -72,6 +75,12 @@ class AppTextField extends StatefulWidget {
   final bool enabled;
   final FocusNode? focusNode;
   final Iterable<String>? autofillHints;
+  final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onChanged;
+
+  /// Whether to render the visible label above the field. Set to false when
+  /// the field uses a placeholder as its only label (e.g. chat composer).
+  final bool showLabel;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -125,16 +134,18 @@ class _AppTextFieldState extends State<AppTextField> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-          child: Text(
-            widget.label,
-            style: theme.textTheme.small.copyWith(
-              fontWeight: FontWeight.w600,
-              color: scheme.foreground,
+        if (widget.showLabel) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: Text(
+              widget.label,
+              style: theme.textTheme.small.copyWith(
+                fontWeight: FontWeight.w600,
+                color: scheme.foreground,
+              ),
             ),
           ),
-        ),
+        ],
         Focus(
           onFocusChange: (focused) {
             if (_hasFocus != focused) setState(() => _hasFocus = focused);
@@ -187,6 +198,8 @@ class _AppTextFieldState extends State<AppTextField> {
                     onSubmitted: widget.onSubmitted ?? widget.onFieldSubmitted,
                     autofillHints: widget.autofillHints,
                     onSaved: widget.onSaved,
+                    inputFormatters: widget.inputFormatters,
+                    onChanged: widget.onChanged,
                     decoration: const ShadDecoration(
                       border: ShadBorder.none,
                       focusedBorder: ShadBorder.none,

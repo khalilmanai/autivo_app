@@ -18,6 +18,7 @@ import '../../../core/widgets/app_spacing.dart';
 import '../../../core/widgets/dashboard_widgets.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/loading_states.dart';
+import '../../../core/widgets/tunisian_plate.dart';
 import '../../../data/models/car.dart';
 import '../../../l10n/translations/strings.g.dart';
 import '../../viewmodels/garage_viewmodel.dart';
@@ -465,14 +466,16 @@ class _CarCard extends StatelessWidget {
                         style: tt.muted.copyWith(fontSize: AppTextScale.caption),
                       ),
                       const VGap(2),
-                      Text(
-                        car.licensePlate.isEmpty ? '—' : car.licensePlate,
-                        style: tabularStyle(
-                          tt.small.copyWith(fontWeight: FontWeight.w700),
+                      if (car.licensePlate.isEmpty)
+                        Text(
+                          '—',
+                          style: tt.small.copyWith(fontWeight: FontWeight.w700),
+                        )
+                      else
+                        TunisianPlate(
+                          plate: car.licensePlate,
+                          size: TunisianPlateSize.compact,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
                     ],
                   ),
                 ),

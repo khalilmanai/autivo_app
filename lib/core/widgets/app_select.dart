@@ -14,6 +14,8 @@ class LabeledSelect<T> extends StatelessWidget {
     this.label,
     this.placeholder,
     this.enabled = true,
+    this.minWidth,
+    this.maxWidth,
   });
 
   final String? label;
@@ -22,6 +24,8 @@ class LabeledSelect<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final String? placeholder;
   final bool enabled;
+  final double? minWidth;
+  final double? maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -37,8 +41,11 @@ class LabeledSelect<T> extends StatelessWidget {
     final select = ShadSelect<T>(
       initialValue: safe,
       enabled: enabled && items.isNotEmpty,
-      minWidth: 120,
-      maxWidth: 320,
+      // ShadSelect defaults to a 128px minimum, which produces non-normalized
+      // width constraints inside narrow parents. Default to 0 so the field
+      // follows its parent's constraints unless a caller opts into a minimum.
+      minWidth: minWidth ?? 0,
+      maxWidth: maxWidth,
       placeholder: placeholder == null ? null : Text(placeholder!),
       options: [
         for (final item in items) ShadOption<T>(value: item.$1, child: Text(item.$2)),

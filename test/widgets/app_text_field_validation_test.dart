@@ -85,6 +85,7 @@ void main() {
     await tester.pump();
 
     expect(form.validate(), isFalse);
+    await tester.pump();
     expect(find.text('Mileage must be a non-negative number'), findsOneWidget);
   });
 

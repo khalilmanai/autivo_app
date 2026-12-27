@@ -14,6 +14,7 @@
   "fieldMinLength": "{field} doit contenir au moins {min} caractères",
   "fieldMaxLength": "{field} doit contenir au maximum {max} caractères",
   "vinInvalid": "Le VIN doit comporter 17 caractères (lettres et chiffres, sans I, O, Q)",
+  "plateInvalid": "Saisissez une plaque tunisienne : 241 تونس 1234 (3 chiffres, تونس, 4 chiffres)",
   "mileageInvalid": "Le kilométrage doit être un nombre positif ou nul",
   "yearRequired": "L'année est obligatoire",
   "yearRange": "L'année doit être comprise entre {min} et {max}",

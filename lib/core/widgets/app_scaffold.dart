@@ -60,10 +60,6 @@ class AppScaffold extends StatelessWidget {
     }
 
     Widget? resolvedHeader;
-    final trailingWidth = (actions?.length ?? 0) * AppSpacing.huge;
-    final titleInset = trailingWidth > AppSpacing.giant
-        ? trailingWidth
-        : AppSpacing.giant;
     if (showHeader &&
         (header != null ||
             title != null ||
@@ -86,37 +82,37 @@ class AppScaffold extends StatelessWidget {
             ),
             child: SizedBox(
               height: AppSpacing.huge + AppSpacing.xxs,
-              child: Stack(
-                alignment: Alignment.center,
+              child: Row(
                 children: [
+                  leading ?? const SizedBox(width: AppSpacing.giant),
                   if (title != null)
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: titleInset),
-                      child: Text(
-                        title!,
-                        style: tt.large.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: scheme.foreground,
-                          letterSpacing: -0.2,
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
+                        child: Text(
+                          title!,
+                          style: tt.large.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: scheme.foreground,
+                            letterSpacing: -0.2,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                        ),
                       ),
-                    ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      leading ?? const SizedBox(width: AppSpacing.giant),
-                      if (actions?.isNotEmpty ?? false)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: actions!,
-                        )
-                      else
-                        const SizedBox(width: AppSpacing.giant),
-                    ],
-                  ),
+                    )
+                  else
+                    const Spacer(),
+                  if (actions?.isNotEmpty ?? false)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: actions!,
+                    )
+                  else
+                    const SizedBox(width: AppSpacing.giant),
                 ],
               ),
             ),

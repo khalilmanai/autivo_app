@@ -20,6 +20,7 @@ import '../../../core/widgets/app_select.dart';
 import '../../../core/widgets/app_spacing.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/error_feedback.dart';
+import '../../../core/widgets/tunisian_plate.dart';
 import '../../../data/models/car.dart' show CreateCarRequest;
 import '../../../data/models/vin_decode.dart' show VinDecodeResult;
 import '../../../l10n/translations/strings.g.dart';
@@ -42,7 +43,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
   /// the previous step's [FormField] state. The field then displayed the new
   /// controller's text while still validating the old value, which made Save
   /// impossible (step 2 always failed validation on a perfectly valid
-  /// mileage). Distinct keys force a fresh form — and a fresh field state —
+  /// mileage). Distinct keys force a fresh form â€” and a fresh field state â€”
   /// whenever the step changes.
   final _basicFormKey = GlobalKey<FormState>();
   final _detailsFormKey = GlobalKey<FormState>();
@@ -352,6 +353,8 @@ class _AddCarScreenState extends State<AddCarScreen> {
                 label: t.catalog.engine,
                 hint: '2.0L Turbo',
                 textInputAction: TextInputAction.next,
+                validator: (v) =>
+                    Validators.required(v, fieldName: t.catalog.engine),
               ),
               const VGap(AppSpacing.md),
               _responsivePair(
@@ -361,12 +364,16 @@ class _AddCarScreenState extends State<AddCarScreen> {
                   label: t.common.colorName,
                   hint: t.garage.colorNameHint,
                   textInputAction: TextInputAction.next,
+                  validator: (v) =>
+                      Validators.required(v, fieldName: t.common.colorName),
                 ),
                 second: AppTextField(
                   controller: _colorController,
                   label: t.common.colorCode,
                   hint: '#1A2B3C',
                   textInputAction: TextInputAction.next,
+                  validator: (v) =>
+                      Validators.required(v, fieldName: t.common.colorCode),
                 ),
               ),
               const VGap(AppSpacing.md),
@@ -388,26 +395,31 @@ class _AddCarScreenState extends State<AddCarScreen> {
                 ),
               ),
               const VGap(AppSpacing.md),
-              _responsivePair(
-                context,
-                first: AppTextField(
-                  controller: _licensePlateController,
-                  label: t.garage.licensePlate,
-                  hint: 'ABC-123',
-                  textInputAction: TextInputAction.next,
-                  validator: (v) =>
-                      Validators.required(v, fieldName: t.garage.licensePlate),
+              TunisianPlateField(
+                controller: _licensePlateController,
+                label: t.garage.licensePlate,
+                hint: '241 تونس 1234',
+                validator: Validators.licensePlate,
+                onChanged: (_) => setState(() {}),
+              ),
+              const VGap(AppSpacing.xs),
+              Text(
+                t.marketplace.plateFormatHint,
+                style: ShadTheme.of(context).textTheme.muted.copyWith(
+                  color: ShadTheme.of(context).colorScheme.mutedForeground,
+                  fontSize: AppTextScale.caption,
                 ),
-                second: AppTextField(
-                  controller: _serviceIntervalController,
-                  label: t.garage.serviceInterval,
-                  hint: '10000',
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.done,
-                  validator: (v) => Validators.positiveNumber(
-                    v,
-                    fieldName: t.garage.serviceInterval,
-                  ),
+              ),
+              const VGap(AppSpacing.md),
+              AppTextField(
+                controller: _serviceIntervalController,
+                label: t.garage.serviceInterval,
+                hint: '10000',
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+                validator: (v) => Validators.positiveNumber(
+                  v,
+                  fieldName: t.garage.serviceInterval,
                 ),
               ),
             ],
@@ -571,7 +583,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
         result.engineDisplacementL.isNotEmpty
             ? '${result.engineDisplacementL}L'
             : '',
-      ].where((s) => s.isNotEmpty).join(' • ');
+      ].where((s) => s.isNotEmpty).join(' â€¢ ');
       fill(_engineController, engine);
       final fuel = normalizeFuelType(
         result.fuelType.isNotEmpty ? result.fuelType : result.fuelLabel,
@@ -628,7 +640,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
       color: _colorController.text.trim(),
       colorName: _colorNameController.text.trim(),
       vin: _vinController.text.trim().toUpperCase(),
-      licensePlate: _licensePlateController.text.trim(),
+      licensePlate: formatTunisianPlate(_licensePlateController.text),
       engine: _engineController.text.trim(),
       status: _selectedStatus,
       serviceInterval:
@@ -639,10 +651,7 @@ class _AddCarScreenState extends State<AddCarScreen> {
     if (car != null) {
       final imagePath = _imagePath;
       if (imagePath != null) {
-        final imageUploaded = await vm.uploadCarImage(
-          car.id,
-          XFile(imagePath),
-        );
+        final imageUploaded = await vm.uploadCarImage(car.id, XFile(imagePath));
         if (!mounted) return;
         if (!imageUploaded) {
           ShadToaster.of(context).show(

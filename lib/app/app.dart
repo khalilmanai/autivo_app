@@ -18,6 +18,8 @@ import '../presentation/viewmodels/diagnostics_viewmodel.dart'
 import '../presentation/viewmodels/garage_viewmodel.dart' show GarageViewModel;
 import '../presentation/viewmodels/maintenance_viewmodel.dart'
     show MaintenanceViewModel;
+import '../presentation/viewmodels/marketplace_viewmodel.dart'
+    show MarketplaceViewModel;
 import '../presentation/viewmodels/user_viewmodel.dart' show UserViewModel;
 import 'routes/app_routes.dart';
 
@@ -61,6 +63,7 @@ class _AutivoAppState extends State<AutivoApp> {
         ChangeNotifierProvider(create: (_) => getIt<MaintenanceViewModel>()),
         ChangeNotifierProvider(create: (_) => getIt<CatalogViewModel>()),
         ChangeNotifierProvider(create: (_) => getIt<DiagnosticsViewModel>()),
+        ChangeNotifierProvider(create: (_) => getIt<MarketplaceViewModel>()),
         ChangeNotifierProvider(create: (_) => getIt<LocaleController>()),
         ChangeNotifierProvider(create: (_) => getIt<ThemeController>()),
       ],

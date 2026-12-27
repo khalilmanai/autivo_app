@@ -12,7 +12,7 @@ enum ShellTab {
   garage('/garage'),
   services('/services'),
   health('/health'),
-  catalog('/catalog'),
+  marketplace('/marketplace'),
   profile('/profile');
 
   const ShellTab(this.location);
@@ -34,7 +34,7 @@ class MainShell extends StatelessWidget {
   static ShellTab _tabFor(String location) {
     if (location.startsWith('/services')) return ShellTab.services;
     if (location.startsWith('/health')) return ShellTab.health;
-    if (location.startsWith('/catalog')) return ShellTab.catalog;
+    if (location.startsWith('/marketplace')) return ShellTab.marketplace;
     if (location.startsWith('/profile')) return ShellTab.profile;
     return ShellTab.garage;
   }
@@ -101,12 +101,12 @@ class MainShell extends StatelessWidget {
                           ),
                           CurvedNavigationDestination(
                             icon: const HugeIcon(
-                              icon: HugeIcons.strokeRoundedBookOpen01,
+                              icon: HugeIcons.strokeRoundedStore01,
                             ),
                             selectedIcon: const HugeIcon(
-                              icon: HugeIcons.strokeRoundedBookOpen01,
+                              icon: HugeIcons.strokeRoundedStore01,
                             ),
-                            label: t.catalog.catalog,
+                            label: t.marketplace.marketplace,
                           ),
                           CurvedNavigationDestination(
                             icon: const HugeIcon(

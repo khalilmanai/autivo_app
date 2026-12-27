@@ -5,16 +5,12 @@ import '../../app/theme/index.dart';
 import '../storage/prefs_service.dart';
 
 /// The three shipped visual personalities.
-enum ThemePreference {
-  white,
-  black,
-  nightOwl,
-}
+enum ThemePreference { white, black, nightOwl }
 
 /// Owns the active [ThemePreference] and persists it across launches.
 class ThemeController extends ChangeNotifier {
   ThemeController({ThemePreference? preference})
-      : _preference = preference ?? _readPersistedPreference();
+    : _preference = preference ?? _readPersistedPreference();
 
   ThemePreference _preference;
   ShadThemeData? _themeDataCache;
@@ -22,9 +18,9 @@ class ThemeController extends ChangeNotifier {
   ThemePreference get preference => _preference;
 
   Brightness get brightness => switch (_preference) {
-        ThemePreference.white => Brightness.light,
-        ThemePreference.black || ThemePreference.nightOwl => Brightness.dark,
-      };
+    ThemePreference.white => Brightness.light,
+    ThemePreference.black || ThemePreference.nightOwl => Brightness.dark,
+  };
 
   bool get isDark => brightness == Brightness.dark;
 
@@ -41,12 +37,13 @@ class ThemeController extends ChangeNotifier {
   Future<void> setPreference(ThemePreference preference) async {
     if (_preference == preference) return;
     _preference = preference;
-    await PrefsService.setThemeName(preference.name);
     _themeDataCache = _compose(preference);
     notifyListeners();
+    await PrefsService.setThemeName(preference.name);
   }
 
-  static ShadThemeData _compose(ThemePreference preference) => switch (preference) {
+  static ShadThemeData _compose(ThemePreference preference) =>
+      switch (preference) {
         ThemePreference.white => lightTheme(),
         ThemePreference.black => darkTheme(),
         ThemePreference.nightOwl => nightTheme(),

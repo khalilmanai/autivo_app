@@ -14,6 +14,11 @@ import '../../presentation/views/garage/car_detail_screen.dart';
 import '../../presentation/views/garage/garage_screen.dart';
 import '../../presentation/views/garage/vin_decode_screen.dart';
 import '../../presentation/views/health/health_screen.dart';
+import '../../presentation/views/marketplace/chat_screen.dart';
+import '../../presentation/views/marketplace/conversations_screen.dart';
+import '../../presentation/views/marketplace/create_listing_screen.dart';
+import '../../presentation/views/marketplace/listing_detail_screen.dart';
+import '../../presentation/views/marketplace/marketplace_screen.dart';
 import '../../presentation/views/profile/profile_screen.dart';
 import '../../presentation/views/profile/security_screen.dart';
 import '../../presentation/views/profile/settings_screen.dart';
@@ -198,9 +203,46 @@ GoRouter createRouter(AuthViewModel authVM) {
             ),
           ),
           GoRoute(
-            path: '/catalog',
-            pageBuilder: (context, state) =>
-                _slidePage(key: state.pageKey, child: const CatalogScreen()),
+            path: '/marketplace',
+            pageBuilder: (context, state) => _slidePage(
+              key: state.pageKey,
+              child: const MarketplaceScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/marketplace/create',
+            pageBuilder: (context, state) => _slidePage(
+              key: state.pageKey,
+              child: const CreateListingScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/marketplace/conversations',
+            pageBuilder: (context, state) => _slidePage(
+              key: state.pageKey,
+              child: const ConversationsScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/marketplace/conversations/:id',
+            pageBuilder: (context, state) => _slidePage(
+              key: state.pageKey,
+              child: ChatScreen(conversationId: state.pathParameters['id']!),
+            ),
+          ),
+          GoRoute(
+            path: '/marketplace/:id/edit',
+            pageBuilder: (context, state) => _slidePage(
+              key: state.pageKey,
+              child: CreateListingScreen(listingId: state.pathParameters['id']!),
+            ),
+          ),
+          GoRoute(
+            path: '/marketplace/:id',
+            pageBuilder: (context, state) => _slidePage(
+              key: state.pageKey,
+              child: ListingDetailScreen(listingId: state.pathParameters['id']!),
+            ),
           ),
           GoRoute(
             // Focused vehicle chooser opened from the Add Car form. It pops a

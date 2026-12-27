@@ -141,7 +141,7 @@ class _AppButtonState extends State<AppButton> {
             variant: variant,
             onPressed: _enabled ? _handleTap : null,
             height: heightVal,
-            padding: widget.width != null && widget.isText
+            padding: widget.width != null
                 ? EdgeInsets.zero
                 : const EdgeInsets.symmetric(
                     horizontal: AppSpacing.md,

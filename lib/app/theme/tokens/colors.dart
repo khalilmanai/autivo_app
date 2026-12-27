@@ -95,6 +95,8 @@ Map<String, Color> statusColorsFor(Brightness brightness) {
       'serviced': violet500,
       'worn': Color(0xFFFB923C),
       'damaged': crimson500,
+      'accepted': jade500,
+      'pending': amber500,
     };
   }
   return const {
@@ -106,6 +108,8 @@ Map<String, Color> statusColorsFor(Brightness brightness) {
     'serviced': Color(0xFF7C3AED),
     'worn': Color(0xFFEA580C),
     'damaged': Color(0xFFDC2626),
+    'accepted': Color(0xFF059669),
+    'pending': Color(0xFFB45309),
   };
 }
 

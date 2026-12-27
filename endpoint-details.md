@@ -1,7 +1,7 @@
 # Autivo — Endpoint Details & Phase 0 Report
 
 > Generated 2026-11-28 from source, not from the Swagger annotations (which
-> have drifted in one place — see [Known gaps](#9-known-gaps-and-inaccuracies)).
+> have drifted in one place — see [Known gaps](#13-known-gaps-and-inaccuracies)).
 >
 > Backend: `C:\Users\khalil\Desktop\autivo-backend`
 > App: `C:\Users\khalil\Desktop\autivo`
@@ -24,9 +24,10 @@
 9. [Car parts](#9-car-parts)
 10. [Maintenance](#10-maintenance)
 11. [Vehicle catalog](#11-vehicle-catalog)
-12. [Known gaps and inaccuracies](#12-known-gaps-and-inaccuracies)
-13. [Frontend ↔ backend mapping](#13-frontend--backend-mapping)
-14. [Trying it out](#14-trying-it-out)
+12. [Marketplace](#12-marketplace)
+13. [Known gaps and inaccuracies](#13-known-gaps-and-inaccuracies)
+14. [Frontend ↔ backend mapping](#14-frontend--backend-mapping)
+15. [Trying it out](#15-trying-it-out)
 
 ---
 
@@ -128,15 +129,17 @@ so a bad path fails in seconds instead of after a full 4-minute build.
 ### Overview
 
 Autivo is a vehicle-management app: garage (cars), per-zone part status
-("which parts are worn"), maintenance history, and a vehicle catalog used to
-fill in make/model/year/engine when adding a car.
+("which parts are worn"), maintenance history, a vehicle catalog used to fill
+in make/model/year/engine when adding a car, and a Marketplace where owners
+list their cars for sale, set visibility/contact preferences, receive price
+offers, and chat with buyers.
 
 ### Stack
 
 | Layer | Technology |
 |---|---|
-| Mobile app | Flutter / Dart, `go_router`, `provider`, `dio`, `get_it`, `flutter_secure_storage` |
-| Backend | Node.js, TypeScript (ESM), Express 5 |
+| Mobile app | Flutter / Dart, `go_router`, `provider`, `dio`, `get_it`, `flutter_secure_storage`, `flutter_map` (OpenStreetMap), `web_socket_channel` |
+| Backend | Node.js, TypeScript (ESM), Express 5, `ws` |
 | Database | MongoDB via Mongoose 9 |
 | Validation | Zod 4 (env, request bodies, params) |
 | Passwords | argon2id (`ARGON2_MEMORY_COST=19456`, `TIME_COST=2`, `PARALLELISM=1`) |
@@ -188,9 +191,11 @@ its interceptors.
 | Item | Value |
 |---|---|
 | Base path | `/api/v1` |
-| Base URL (dev) | `http://192.168.100.17:5000/api/v1` (LAN) / `http://10.0.2.2:5000/api/v1` (Android emulator) |
+| Base URL (dev) | `http://localhost:5000/api/v1` (desktop / iOS) / `http://10.0.2.2:5000/api/v1` (Android emulator) |
+| Base URL override | `--dart-define=API_BASE_URL=http://<LAN_IP>:5000/api/v1` |
 | Content type | `application/json` (uploads: `multipart/form-data`) |
 | Auth header | `Authorization: Bearer <accessToken>` |
+| Marketplace WS | `ws://localhost:5000/ws/marketplace?token=<accessToken>` (origin derived from `API_BASE_URL`) |
 | Swagger UI | `http://localhost:5000/docs` |
 | OpenAPI JSON | `http://localhost:5000/docs-json` |
 | Static media | `http://localhost:5000/images/...` |
@@ -225,7 +230,7 @@ its interceptors.
 | `401` | Missing/invalid access token, bad credentials, invalid/expired reset token |
 | `403` | Authenticated but not allowed (not the owner, Google sign-in disabled) |
 | `404` | Resource not found |
-| `409` | Conflict (email already registered / already in use) |
+| `409` | Conflict (email / VIN / Tunisian plate / active listing / offer already exists or is already decided) |
 | `422` | Validation failed (Zod) |
 | `429` | Rate limit exceeded |
 | `500` | Unhandled server error |
@@ -247,7 +252,7 @@ Reads (`GET`) are not rate limited. `X-Forwarded-For` is ignored unless
 
 ## 4. Endpoint index
 
-40 routes total.
+52 REST routes total (plus the `/ws/marketplace` WebSocket upgrade).
 
 | # | Method | Path | Auth | Limiter |
 |---|---|---|---|---|
@@ -291,6 +296,18 @@ Reads (`GET`) are not rate limited. `X-Forwarded-For` is ignored unless
 | 38 | GET | `/vehicles/engines` | ✅ | — |
 | 39 | GET | `/vehicles/transmissions` | ✅ | — |
 | 40 | GET | `/vehicles/specs` | ✅ | — |
+| 41 | GET | `/marketplace/conversations` | ✅ | — |
+| 42 | GET | `/marketplace/conversations/:id` | ✅ | — |
+| 43 | POST | `/marketplace/conversations/:id/messages` | ✅ | write |
+| 44 | PATCH | `/marketplace/offers/:offerId` | ✅ | write |
+| 45 | GET | `/marketplace` | ✅ | — |
+| 46 | POST | `/marketplace` | ✅ | write |
+| 47 | GET | `/marketplace/:id` | ✅ | — |
+| 48 | PATCH | `/marketplace/:id` | ✅ | write |
+| 49 | DELETE | `/marketplace/:id` | ✅ | write |
+| 50 | POST | `/marketplace/:id/offers` | ✅ | write |
+| 51 | GET | `/marketplace/:id/offers` | ✅ | — |
+| 52 | POST | `/marketplace/:id/conversations` | ✅ | write |
 
 ---
 
@@ -453,7 +470,7 @@ Always returns the same response, whether or not the account exists
 
 > ⚠️ **No email is actually sent.** The token is only written to the debug log
 > in non-production (`container.ts` → `onResetTokenIssued`). There is no email
-> transport in the codebase. See [Known gaps](#12-known-gaps-and-inaccuracies).
+> transport in the codebase. See [Known gaps](#13-known-gaps-and-inaccuracies).
 
 ---
 
@@ -617,6 +634,15 @@ sign in again.
 
 Every car route scopes to the caller: a car owned by someone else returns `403`.
 
+### Tunisian license plates
+
+All plates are validated and stored in the canonical Tunisian format
+**`XXX تونس XXXX`** (3 series digits, the Arabic word `تونس`, 4 registration
+digits). Seven-digit convenience input (`2411234`, `241 1234`) is normalized
+to `241 تونس 1234`; legacy formats such as `123 TU 456` are rejected with
+`422 VALIDATION_ERROR`. The plate index is **nationwide unique** across all
+owners; a duplicate returns `409 LICENSE_PLATE_ALREADY_EXISTS`.
+
 ### `CarProfile`
 
 ```json
@@ -632,7 +658,7 @@ Every car route scopes to the caller: a car owned by someone else returns `403`.
   "color": "#2B2E33",
   "colorName": "Mineral Gray",
   "vin": "WBA8E9C50GK123456",
-  "licensePlate": "123 TU 456",
+  "licensePlate": "241 تونس 1234",
   "engine": "2.0L Turbo Diesel",
   "status": "active",
   "statusLabel": "Everything looks good",
@@ -658,10 +684,10 @@ Every car route scopes to the caller: a car owned by someone else returns `403`.
 | `fuelType` | enum | ✅ | `gasoline` \| `diesel` \| `electric` \| `hybrid` |
 | `transmission` | string | ✅ | 1–30 |
 | `mileage` | number | ✅ | ≥ 0 |
-| `color` | string | ✅ | 1–30 (hex) |
+| `color` | string | ✅ | 1–30 |
 | `colorName` | string | ✅ | 1–50 |
-| `vin` | string | ✅ | exactly 17 |
-| `licensePlate` | string | ✅ | 1–20 |
+| `vin` | string | — | max 17 (optional, defaults to `""`) |
+| `licensePlate` | string | ✅ | Tunisian format `XXX تونس XXXX` (7-digit convenience input normalized); nationwide unique |
 | `engine` | string | ✅ | 1–100 |
 | `status` | enum | — | `active` (default) \| `maintenance` \| `inactive` |
 | `image` | string \| null | — | max 512 |
@@ -669,7 +695,7 @@ Every car route scopes to the caller: a car owned by someone else returns `403`.
 
 **Response `201`** → `{ "car": CarProfile }`
 
-**Errors** `401`, `409` (duplicate VIN/plate for this owner), `422`, `429`
+**Errors** `401`, `409` (`VIN_ALREADY_EXISTS` per owner, `LICENSE_PLATE_ALREADY_EXISTS` nationwide), `422`, `429`
 
 ---
 
@@ -682,7 +708,7 @@ Every car route scopes to the caller: a car owned by someone else returns `403`.
 ### `POST /cars/decode-vin`
 
 NHTSA vPIC lookup. **This is the only VIN endpoint that exists** — see the note
-in [Known gaps](#12-known-gaps-and-inaccuracies).
+in [Known gaps](#13-known-gaps-and-inaccuracies).
 
 **Body** `{ "vin": "WBA8E9C50GK123456" }`
 
@@ -766,11 +792,12 @@ Validation (in the use case, not Zod): 17 chars, `A–Z0–9` only, no `I`, `O`,
 
 ### `PATCH /cars/:id`
 
-Any subset of the create fields. `vin`, when present, must still be 17 chars.
+Any subset of the create fields. `vin` is optional (max 17 chars);
+`licensePlate` follows the same Tunisian format and nationwide uniqueness rules.
 
 **Response `200`** → `{ "car": CarProfile }`
 
-**Errors** `401`, `403`, `404`, `422`
+**Errors** `401`, `403`, `404`, `409`, `422`
 
 ---
 
@@ -979,7 +1006,165 @@ All require a bearer token and read from the local `vehicleconfigs` collection.
 
 ---
 
-## 12. Known gaps and inaccuracies
+## 12. Marketplace
+
+All marketplace REST routes require `Authorization: Bearer <accessToken>` and
+the write limiter (`100 requests / 10 min`) on mutating routes. Prices are TND
+(`currency: "TND"`), integers, `> 0` and `<= 10_000_000`.
+
+### Rules and privacy gating
+
+- A listing references **one of the owner's own cars** (`carId`); a car can
+  have at most one `active` listing at a time.
+- Four owner-controlled toggles: `showCarDetails`, `showServiceHistory`,
+  `acceptOffers`, `openForDiscussion`.
+- Buyers always see the listing's public summary + location. Full car fields
+  are only included when `showCarDetails` is `true` (the owner always sees
+  them). `maintenance` is only included when `showServiceHistory` is `true`
+  (or the viewer is the owner).
+- A buyer can make **one offer per listing**; re-offering updates a pending
+  offer or resubmits a rejected one as `pending`. Accepting an offer rejects
+  all other pending offers, sets `acceptedOfferId`, and opens discussion with
+  that buyer. Decided offers cannot be flipped again.
+- `POST /marketplace/:id/conversations` is allowed for the owner, or for a
+  buyer when `openForDiscussion` is `true` / an offer was accepted. Only
+  conversation participants can read/send messages.
+
+### `GET /marketplace`
+
+Query params: `q` (search city/governorate/description), `governorate` (one of
+Tunisia's 24 governorates), `minPrice`, `maxPrice`, `mine=true` (own listings,
+any status), `status` (`active` | `sold` | `closed`). Public browse defaults to
+`status=active`.
+
+**Response `200`** → `{ "listings": ListingView[] }`
+
+### `POST /marketplace`
+
+**Body**
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `carId` | string | ✅ | must belong to the caller |
+| `price` | number | ✅ | `1..10_000_000`, rounded |
+| `description` | string | — | max 2000 chars, default `""` |
+| `location` | object | ✅ | `governorate` (valid TN governorate), `city` (1–80), `address` (≤ 200 or null), `latitude` (30–38), `longitude` (7–12) |
+| `showCarDetails` | boolean | — | default `true` |
+| `showServiceHistory` | boolean | — | default `false` |
+| `acceptOffers` | boolean | — | default `true` |
+| `openForDiscussion` | boolean | — | default `false` |
+
+**Response `201`** → `{ "listing": ListingView }`
+
+**Errors** `401`, `403 FORBIDDEN` (not your car), `404 CAR_NOT_FOUND`,
+`409 LISTING_ALREADY_EXISTS`, `422`, `429`
+
+### `GET /marketplace/:id`
+
+**Response `200`** → `{ "listing": ListingView }`
+
+`ListingView` contains `id`, `carId`, `ownerId`, `price`, `currency`,
+`description`, `location`, the four visibility/contact booleans, `status`,
+`acceptedOfferId`, `car` (full `CarDto` or `PublicCarDto`), `owner`,
+`offersCount`, `myOffer`, `conversationId`, plus `offers` (owner only) and
+`maintenance` (owner or `showServiceHistory`).
+
+**Errors** `401`, `404 LISTING_NOT_FOUND`
+
+### `PATCH /marketplace/:id`
+
+Any subset of `price`, `description`, `location`, the four toggles, and
+`status` (`active` | `sold` | `closed`). Owner only.
+
+**Response `200`** → `{ "listing": ListingView }`
+
+**Errors** `401`, `403 FORBIDDEN`, `404 LISTING_NOT_FOUND`, `422`
+
+### `DELETE /marketplace/:id`
+
+Owner only; also removes the listing's conversations and messages.
+
+**Response `200`** → `{ "message": "Listing deleted successfully" }`
+
+**Errors** `401`, `403`, `404`
+
+### `POST /marketplace/:id/offers`
+
+**Body** `{ "price": number, "message"?: string }` (`message` ≤ 1000 chars).
+
+**Response `201`** → `{ "offer": OfferView }`
+
+**Errors** `401`, `403 FORBIDDEN` (own listing) / `OFFERS_DISABLED`,
+`404 LISTING_NOT_FOUND`, `409 LISTING_NOT_ACTIVE` / `OFFER_ALREADY_ACCEPTED`,
+`422`
+
+### `GET /marketplace/:id/offers`
+
+Owner sees all offers with buyer info; a buyer sees only their own offer(s).
+
+**Response `200`** → `{ "offers": OfferView[] }`
+
+### `PATCH /marketplace/offers/:offerId`
+
+Owner of the listing only. **Body** `{ "status": "accepted" | "rejected" }`.
+Accepting rejects other pending offers and opens the conversation with that
+buyer.
+
+**Response `200`** → `{ "offer": OfferView, "listing": ListingView, "conversation": ConversationView | null }`
+
+**Errors** `401`, `403 FORBIDDEN`, `404 OFFER_NOT_FOUND`,
+`409 OFFER_ALREADY_DECIDED` / `OFFER_ALREADY_ACCEPTED`, `422`
+
+### `POST /marketplace/:id/conversations`
+
+Optional body `{ "buyerId"?: string }` (owner passes a buyer's id; buyer omits
+it). Opens or returns the existing conversation for that listing/buyer pair.
+
+**Response `200`** → `{ "conversation": ConversationView }`
+
+**Errors** `401`, `403 FORBIDDEN` (discussion closed), `404`, `422`
+
+### `GET /marketplace/conversations`
+
+**Response `200`** → `{ "conversations": ConversationView[] }` (only the
+caller's conversations, with `lastMessage` and `unreadCount`).
+
+### `GET /marketplace/conversations/:id`
+
+**Response `200`** → `{ "conversation": ConversationView }` including
+`messages: MessageView[]`. Marks the conversation read for the caller.
+
+**Errors** `401`, `403`, `404`
+
+### `POST /marketplace/conversations/:id/messages`
+
+**Body** `{ "text": string }` (1–2000 chars). REST fallback for the WS
+`message:send` event; both paths emit `message:new`.
+
+**Response `201`** → `{ "message": MessageView }`
+
+**Errors** `401`, `403`, `404`, `422`
+
+### WebSocket `/ws/marketplace`
+
+Upgrade URL: `ws(s)://<host>:5000/ws/marketplace?token=<accessToken>`.
+Missing/invalid access tokens are rejected with `401`. Client → server JSON
+messages:
+
+| `type` | Payload | Server reply |
+|---|---|---|
+| `ping` | — | `pong` |
+| `conversation:join` | `conversationId` | `conversation:joined` |
+| `message:send` | `conversationId`, `text` | `message:ack` + `message:new` broadcast |
+| `typing` | `conversationId`, `isTyping` | `typing` broadcast to other participants |
+
+Server → client events: `message:new`, `offer:new` (to owner), `offer:status`
+(to buyer), `listing:updated` (broadcast), `error`. The Flutter client uses
+this socket live and falls back to REST polling when disconnected.
+
+---
+
+## 13. Known gaps and inaccuracies
 
 | # | Issue | Impact |
 |---|---|---|
@@ -992,10 +1177,12 @@ All require a bearer token and read from the local `vehicleconfigs` collection.
 | 7 | **`isEmailVerified` is never enforced.** Local accounts are created with `false` and nothing changes it. | No email ownership check. |
 | 8 | **Access tokens cannot be revoked** for their 15-minute life (no `jti` denylist). | Accepted trade-off; should be documented for users. |
 | 9 | **Global rate limit only** — no per-account lockout, no per-endpoint OTP budget. | Credential stuffing is throttled per IP, not per account. |
+| 10 | **Marketplace chat needs an open socket or polling.** No push notifications; messages sent while the app is closed are delivered on reconnect / next poll. | Buyers and sellers may see new messages with a delay when offline. |
+| 11 | **Marketplace REST routes are not yet in Swagger.** Static OpenAPI annotations only cover the pre-marketplace routes. | `/docs` does not list `/marketplace/*`; see [section 12](#12-marketplace). |
 
 ---
 
-## 13. Frontend ↔ backend mapping
+## 14. Frontend ↔ backend mapping
 
 What the Flutter app actually calls (`lib/core/constants/endpoints/`):
 
@@ -1022,13 +1209,15 @@ What the Flutter app actually calls (`lib/core/constants/endpoints/`):
 | `CarEndpoints.maintenance` | `GET` / `POST /cars/:carId/maintenance` | Services |
 | `CarEndpoints.maintenanceById` | `GET` / `PATCH` / `DELETE …/:id` | Maintenance detail |
 | `CatalogEndpoints.*` | `GET /vehicles/{makes,models,years,configurations,engines,transmissions,specs}` | Add Car / catalog picker |
+| `MarketplaceEndpoints.*` | `/marketplace`, `/marketplace/:id`, `/marketplace/:id/offers`, `/marketplace/offers/:offerId`, `/marketplace/:id/conversations`, `/marketplace/conversations`, `/marketplace/conversations/:id`, `/marketplace/conversations/:id/messages` | Marketplace browse, listing form/detail, offers, conversations, chat |
+| `ApiConfig.wsBaseUrl` | `ws(s)://<host>:5000/ws/marketplace?token=<accessToken>` | `MarketplaceViewModel` live chat/offers |
 
 **Backend-only (no app caller yet):** `POST/DELETE /users/me/avatar`,
 `POST/DELETE /cars/:id/image`, `GET /users/me` (the app uses `GET /auth/me`).
 
 ---
 
-## 14. Trying it out
+## 15. Trying it out
 
 Start the backend (MongoDB on `127.0.0.1:27017`):
 
@@ -1055,16 +1244,24 @@ curl http://localhost:5000/api/v1/cars `
   -H "Authorization: Bearer <accessToken>"
 ```
 
-In the app, point at the backend with a dart-define instead of editing source:
+The app is configured to use this local backend API by default:
 
 ```powershell
-flutter run --dart-define=API_BASE_URL=http://192.168.100.17:5000/api/v1
+http://localhost:5000/api/v1        # desktop / iOS simulator
+http://10.0.2.2:5000/api/v1         # Android emulator
 ```
 
-For a release build, an HTTPS endpoint is mandatory:
+For a physical device on the same network, override the origin at build/run time:
 
 ```powershell
-flutter build apk --release --dart-define=ENV=prod
-# or
-flutter build apk --release --dart-define=API_BASE_URL=https://api.autivo.com/api/v1
+flutter run --dart-define=API_BASE_URL=http://<LAN_IP>:5000/api/v1
+flutter build apk --release --dart-define=API_BASE_URL=http://<LAN_IP>:5000/api/v1
+```
+
+The WebSocket chat origin is derived from `API_BASE_URL` (`ws://<host>:5000`).
+Run or build without defines to use localhost / `10.0.2.2`:
+
+```powershell
+flutter run
+flutter build apk --release
 ```

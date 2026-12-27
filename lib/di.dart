@@ -1,4 +1,4 @@
-﻿import 'package:dio/dio.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 
@@ -19,6 +19,7 @@ import 'data/datasources/remote/car_part_api.dart';
 import 'data/datasources/remote/catalog_api.dart';
 import 'data/datasources/remote/health_api.dart';
 import 'data/datasources/remote/maintenance_api.dart';
+import 'data/datasources/remote/marketplace_api.dart';
 import 'data/datasources/remote/user_api.dart';
 import 'data/local/local_database.dart';
 import 'data/local/outbox_dao.dart';
@@ -31,14 +32,12 @@ import 'presentation/viewmodels/catalog_viewmodel.dart';
 import 'presentation/viewmodels/diagnostics_viewmodel.dart';
 import 'presentation/viewmodels/garage_viewmodel.dart';
 import 'presentation/viewmodels/maintenance_viewmodel.dart';
+import 'presentation/viewmodels/marketplace_viewmodel.dart';
 import 'presentation/viewmodels/user_viewmodel.dart';
 
 final getIt = GetIt.instance;
 
 Future<void> setupDependencies() async {
-  // Environment config
-  ApiConfig.init();
-
   // Core services
   await PrefsService.init();
 
@@ -91,6 +90,7 @@ Future<void> setupDependencies() async {
   getIt.registerLazySingleton<MaintenanceApi>(() => MaintenanceApi(dio));
   getIt.registerLazySingleton<CatalogApi>(() => CatalogApi(dio));
   getIt.registerLazySingleton<HealthApi>(() => HealthApi(dio));
+  getIt.registerLazySingleton<MarketplaceApi>(() => MarketplaceApi(dio));
 
   // Auth interceptor (uses AuthApi for refresh)
   final authInterceptor = AuthInterceptor(
@@ -106,7 +106,12 @@ Future<void> setupDependencies() async {
         refreshTokenExpiresAt: tokens.refreshTokenExpiresAt,
       );
     },
-    onAuthCleared: () => getIt<AuthViewModel>().forceLogout(),
+    onAuthCleared: () async {
+      if (getIt.isRegistered<MarketplaceViewModel>()) {
+        getIt<MarketplaceViewModel>().leaveConversation();
+      }
+      await getIt<AuthViewModel>().forceLogout();
+    },
   );
   authInterceptor.setDio(dio);
   dio.interceptors.add(authInterceptor);
@@ -365,6 +370,14 @@ Future<void> setupDependencies() async {
   getIt.registerLazySingleton<DiagnosticsViewModel>(
     () => DiagnosticsViewModel(getIt<CheckHealthUseCase>()),
   );
+
+  // Singleton so the live chat socket survives navigation between screens.
+  getIt.registerLazySingleton<MarketplaceViewModel>(
+    () => MarketplaceViewModel(
+      getIt<MarketplaceApi>(),
+      getIt<SecureStorageService>(),
+    ),
+  );
 }
 
 /// Replays whatever a previous session left in the outbox.
@@ -382,5 +395,3 @@ Future<void> drainOutboxOnStartup() {
   getIt<IMaintenanceRepository>();
   return getIt<SyncService>().syncNow();
 }
-
-

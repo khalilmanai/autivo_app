@@ -49,8 +49,23 @@ String localizeApiError(String code, Translations t, {String? fallback}) {
       return t.errors.invalidVinFormat;
     case ErrorCodes.vinDecodeFailed:
       return t.errors.vinDecodeFailed;
+    case ErrorCodes.licensePlateAlreadyExists:
+      return t.errors.licensePlateAlreadyExists;
     case ErrorCodes.maintenanceNotFound:
       return t.errors.maintenanceNotFound;
+
+    // Marketplace
+    case ErrorCodes.listingNotFound:
+    case ErrorCodes.offerNotFound:
+    case ErrorCodes.conversationNotFound:
+      return t.errors.notFound;
+    case ErrorCodes.listingAlreadyExists:
+    case ErrorCodes.listingNotActive:
+    case ErrorCodes.offerAlreadyAccepted:
+      return t.errors.conflict;
+    case ErrorCodes.offersDisabled:
+    case ErrorCodes.discussionClosed:
+      return t.errors.accessDenied;
 
     // Permissions
     case ErrorCodes.forbidden:

@@ -17,6 +17,7 @@
   "vinAlreadyExistsInGarage": "A vehicle with this VIN is already registered in your garage.",
   "invalidVinFormat": "The VIN must be 17 characters long (letters and digits, excluding I, O, and Q).",
   "vinDecodeFailed": "We couldn't decode that VIN. Double-check all 17 characters and try again.",
+  "licensePlateAlreadyExists": "A car with this Tunisian license plate already exists.",
   "accessDenied": "You don't have permission to perform this action.",
   "notFound": "The requested item could not be found.",
   "conflict": "This action conflicts with existing data. Refresh and try again.",

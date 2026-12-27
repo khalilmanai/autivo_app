@@ -53,6 +53,11 @@ dependencies:
   # Platform channels
   url_launcher: ^6.3.1
 
+  # Marketplace: interactive maps & real-time chat
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+  web_socket_channel: ^3.0.3
+
   # Offline / local-first (encrypted local DB + sync)
   drift: 2.34.4
   sqlite3: ^3.5.2
